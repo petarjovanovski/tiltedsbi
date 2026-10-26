@@ -333,20 +333,14 @@ struct NFkB {
       const double a20 = state(10);
       const double kb_count = p.kbA20 * p.omega;
       const double denom = kb_count + a20 * p.TNF;
-      const auto activation = [&](double kn) {
-        if (denom <= 0.0) {
-          return 0.0;
-        }
-        const double ki_count =
-            std::max(0.0, p.TIKK * p.omega - kn - ka);
-        return rate(p.kp * ki_count * kb_count / denom);
-      };
-      alpha = activation(0.0);
-      double activation_slope = activation(1.0) - alpha;
-      if (std::fabs(activation_slope) < 1e-12) {
-        activation_slope = 0.0;
+      const double limit = p.TIKK * p.omega - ka;
+      const double activation_rate =
+          (denom > 0.0) ? rate(p.kp * kb_count / denom) : 0.0;
+      beta = -rate(p.TNF * p.ka);
+      if (state(7) < limit) {
+        alpha = activation_rate * limit;
+        beta -= activation_rate;
       }
-      beta = activation_slope - slope(p.TNF * p.ka);
       return;
     }
     case 8: // Ka
@@ -411,9 +405,44 @@ struct NFkB {
     return cache;
   }
 
+  // Exact flow of the Kn drift. The activation term is proportional to
+  // max(0, TIKK*omega - Kn - Ka), so the drift is piecewise affine in Kn with
+  // a kink at Kn = TIKK*omega - Ka; a single affine linearisation is wrong on
+  // one side of it.
+  static inline double kn_drift_flow(const double *x, const Params &p,
+                                     double h) {
+    double kn = std::max(0.0, x[7]);
+    const double limit = p.TIKK * p.omega - std::max(0.0, x[8]);
+    const double decay = std::max(0.0, p.TNF * p.ka) * p.rate_scale;
+    if (limit <= 0.0) {
+      return kn * std::exp(-decay * h);
+    }
+    // Above the switching point, first follow pure decay to the active branch.
+    if (kn > limit) {
+      if (decay == 0.0) return kn;
+      const double crossing_time = std::log(kn / limit) / decay;
+      if (h <= crossing_time) return kn * std::exp(-decay * h);
+      h -= crossing_time;
+      kn = limit;
+    }
+    const double kb_count = p.kbA20 * p.omega;
+    const double denom = kb_count + std::max(0.0, x[10]) * p.TNF;
+    const double activation = (denom > 0.0)
+        ? std::max(0.0, p.kp * kb_count / denom) * p.rate_scale : 0.0;
+    const double loss = activation + decay;
+    if (loss == 0.0) return kn;
+    const double equilibrium = activation * limit / loss;
+    return kn + (equilibrium - kn) * (-std::expm1(-loss * h));
+  }
+
   template <int I, bool HalfStep>
   static inline void ndn_drift_update(double *x,
                                       const NDNDriftCache &cache) {
+    if constexpr (I == 7) {
+      x[I] = kn_drift_flow(x, cache.params,
+                          HalfStep ? 0.5 * cache.h : cache.h);
+      return;
+    }
     double alpha, beta;
     drift_component_params(I, x, cache.params, alpha, beta);
 

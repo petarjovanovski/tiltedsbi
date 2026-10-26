@@ -31,7 +31,7 @@ function(casr_executable name source)
 endfunction()
 
 if(BUILD_TESTING)
-  foreach(test_name rejection_bank tilting_mechanism)
+  foreach(test_name rejection_bank tilting_mechanism nfkb_paired_pipeline)
     casr_executable(test_${test_name} tests/test_${test_name}.cpp)
     target_compile_options(test_${test_name} PRIVATE -UNDEBUG)
     add_test(NAME ${test_name} COMMAND test_${test_name})

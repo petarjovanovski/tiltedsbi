@@ -24,7 +24,7 @@ scripts used to produce every figure and table in the paper:
 | `src/<model>/` | Command-line drivers: data preparation, calibration, inference, numerical comparisons. `*_common.hpp` holds each model's solvers shared by its drivers. |
 | `scripts/` | Python: summary-network training (`train_nfkb_lightning.py`, used for all models) and the plotting scripts for the paper figures. |
 | `scripts/cluster/` | The Slurm scripts for the paper runs (see below). |
-| `tests/` | Unit tests for the bank likelihood and the tilting quantities. |
+| `tests/` | Unit tests for the bank likelihood, the tilting quantities, the NF-κB K<sub>n</sub> drift flow and the proposal sampler. |
 | `results/tilted_sbi/` | The numerical tables behind the tilted-SBI section (median errors per budget, forward first-passage budgets, terminal run statistics). |
 
 ## Requirements
@@ -95,6 +95,29 @@ calibration output). The paper reports τ. The calibrated values are
 | Lotka–Volterra (θ₂) | 0.000377618 | 0.0194 |
 | Repressilator | 0.0216745 | 0.1472 |
 | NF-κB | 0.192634 | 0.4389 |
+
+## Versions
+
+The tag `paper` is the code that produced the published results. The commits
+after it correct two errors found afterwards; they change the numbers, so use
+`git checkout paper` to reproduce the paper exactly.
+
+- **Proposal sampler** (`draw_proposals` in `abc/bank_abc_smc.hpp`, used by
+  `guided_abc_smc`: the Section 5.1 runs and the Hodgkin–Huxley runs of
+  Section 5.2). The paper version draws the ancestors by systematic
+  resampling and then retries the Gaussian perturbation of the *same* ancestor
+  until it falls inside the prior. That samples each mixture component truncated
+  separately, which is not the density `mixture_log_q` assigns in the importance
+  weight. The fix redraws the ancestor on every attempt, so accepted draws follow
+  the mixture restricted to the prior.
+- **NF-κB K<sub>n</sub> drift flow** (`kn_drift_flow` in `sim/models/nfkb.hpp`,
+  used by the NDN kick–drift–kick solver). The activation term of K<sub>n</sub> is
+  proportional to `max(0, TIKK·Ω − Kn − Ka)`, so its drift is piecewise affine
+  with a kink. The paper version linearised it with a finite-difference slope at
+  0 and 1, which is wrong past the kink. The fix integrates the piecewise flow
+  exactly (checked against RK4 in `tests/test_nfkb_paired_pipeline.cpp`). This
+  affects every NF-κB kick–drift–kick simulation: the tilted-SBI data, training
+  set and runs, and the NDN arms of Section 5.2.
 
 ## Reproducing the paper
 

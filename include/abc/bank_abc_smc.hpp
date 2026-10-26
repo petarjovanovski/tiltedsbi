@@ -759,24 +759,6 @@ inline std::vector<double> weighted_sd_theta(const std::vector<Particle> &partic
   return var;
 }
 
-inline std::vector<int> systematic_resample(const std::vector<double> &w,
-                                            std::mt19937_64 &gen, int n) {
-  std::uniform_real_distribution<double> u01(0.0, 1.0);
-  const double u0 = u01(gen) / static_cast<double>(n);
-  std::vector<double> cdf(w.size(), 0.0);
-  std::partial_sum(w.begin(), w.end(), cdf.begin());
-  std::vector<int> out(static_cast<std::size_t>(n), 0);
-  int j = 0;
-  for (int i = 0; i < n; ++i) {
-    const double u = u0 + static_cast<double>(i) / static_cast<double>(n);
-    while (j + 1 < static_cast<int>(cdf.size()) && u > cdf[static_cast<std::size_t>(j)]) {
-      ++j;
-    }
-    out[static_cast<std::size_t>(i)] = j;
-  }
-  return out;
-}
-
 inline void draw_proposals(std::mt19937_64 &gen, const ParamConfig &config,
                            const std::vector<Particle> *prev_particles,
                            std::vector<Particle> &particles) {
@@ -796,10 +778,14 @@ inline void draw_proposals(std::mt19937_64 &gen, const ParamConfig &config,
   for (std::size_t i = 0; i < prev_particles->size(); ++i) {
     prev_w[i] = (*prev_particles)[i].weight;
   }
-  const auto idx = systematic_resample(prev_w, gen, static_cast<int>(particles.size()));
+  std::discrete_distribution<std::size_t> ancestor(prev_w.begin(), prev_w.end());
   for (std::size_t i = 0; i < particles.size(); ++i) {
     while (true) {
-      kernel.mvn_sample(gen, (*prev_particles)[static_cast<std::size_t>(idx[i])].theta, theta_star);
+      // Reject from the whole mixture, not separately within each component:
+      // with a fresh ancestor per attempt the accepted draws follow the
+      // mixture restricted to the prior support, whose density is
+      // mixture_log_q up to a constant.
+      kernel.mvn_sample(gen, (*prev_particles)[ancestor(gen)].theta, theta_star);
       if (config.in_support(theta_star)) {
         particles[i].theta = theta_star;
         particles[i].weight = 0.0;
