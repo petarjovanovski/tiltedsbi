@@ -1,0 +1,21 @@
+# Build output
+build*/
+cmake-build-*/
+compile_commands.json
+
+# Python
+__pycache__/
+*.pyc
+.venv*/
+
+# Experiment output (large; archive separately)
+data/
+logs/
+tmp/
+*.bin
+*.pt
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
