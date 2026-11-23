@@ -50,7 +50,7 @@ mpl.rcParams.update({
 # ── Paths ──────────────────────────────────────────────────────────────────
 DATA = Path(os.environ.get(
     "HH_SUMMARY_CSV",
-    "data/compare_sweep/hh_compare_summary_emref_hgrid_true_theta_1000paths/hh_compare_summary_all.csv",
+    "data/compare_sweep/hh_compare_summary_native_gNa50_gK5_N200_10000paths/hh_compare_summary_all.csv",
 ))
 OUT  = DATA.parent
 

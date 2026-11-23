@@ -16,11 +16,11 @@ CASR_EXTRA_MODULES="${CASR_EXTRA_MODULES-CMake/3.12.1}"
 source "$PROJECT/scripts/cluster/casr_env.sh"
 cd "$PROJECT"
 
-OUT_DIR="${OUT_DIR:-data/compare_sweep/hh_compare_summary_native_gNa50_gK5_N200_1000paths}"
+OUT_DIR="${OUT_DIR:-data/compare_sweep/hh_compare_summary_native_gNa50_gK5_N200_10000paths}"
 T="${T:-150}"
 H_REF="${H_REF:-0.0001}"
 H_LIST="${H_LIST:-0.01,0.02,0.05,0.1,0.2,0.5}"
-N_PATHS="${N_PATHS:-1000}"
+N_PATHS="${N_PATHS:-10000}"
 SEED0="${SEED0:-1}"
 WORKERS="${WORKERS:-${SLURM_CPUS_PER_TASK:-48}}"
 

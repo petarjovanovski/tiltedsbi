@@ -31,11 +31,8 @@ from plot_nfkb_inference_stability_kde_contours import (
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = (
-    ROOT
-    / "data/nfkb_inference_stability"
-    / "inferential_stability"
-)
+BASE = Path(os.environ.get("DATA_DIR", str(ROOT /
+    "data/nfkb_inference_stability/nfkb_summary_retrain_full11_fixTNFKB_T200_nobs41_omega10000_goldemAref10000Aprior10000_N1000000")))
 PARTICLES = BASE / "complete_seed_particles"
 REFERENCE = (
     BASE
@@ -79,15 +76,20 @@ def fit_grid_task(task):
 
 
 def particle_path(method: str, a_value: int, seed: int) -> Path:
-    return PARTICLES / (
-        f"nfkb_{method}_nn_full11_A{a_value}_P50_seed{seed}_particles.csv"
-    )
+    filename = f"nfkb_{method}_nn_full11_A{a_value}_P50_seed{seed}_particles.csv"
+    collected = PARTICLES / filename
+    if collected.is_file():
+        return collected
+    return (BASE / f"posterior_bankavg_q25q50_M10000_P50_seed{seed}"
+            / f"{method}_A{a_value}" / filename)
 
 
 def available_seeds() -> tuple[int, ...]:
     candidates = set()
     pattern = re.compile(r"_seed(\d+)_particles\.csv$")
-    for path in PARTICLES.glob("*_particles.csv"):
+    paths = list(PARTICLES.glob("*_particles.csv"))
+    paths.extend(BASE.glob("posterior_bankavg_q25q50_M10000_P50_seed*/*/*_particles.csv"))
+    for path in paths:
         match = pattern.search(path.name)
         if match:
             candidates.add(int(match.group(1)))

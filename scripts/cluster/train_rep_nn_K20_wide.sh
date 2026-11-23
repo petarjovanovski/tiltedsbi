@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-PROJECT=$HOME/CASRProject
+PROJECT="${PROJECT:-${SLURM_SUBMIT_DIR:-$HOME/CASRProject}}"
 mkdir -p "$PROJECT/logs"
 
 module --force purge
@@ -19,7 +19,7 @@ unset PYTHONPATH PYTHONHOME
 export PYTHONNOUSERSITE=1
 
 source "$HOME/venvs/tiltedsbi/bin/activate"
-cd "$HOME"
+cd "$PROJECT"
 
 python -c "import torch; print(torch.__version__); print(torch.cuda.is_available())"
 

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import importlib.util
 from pathlib import Path
 
 import matplotlib
@@ -16,6 +15,7 @@ import matplotlib.ticker as ticker
 import numpy as np
 import scienceplots  # noqa: F401
 import contourpy
+import repressilator_plot_helpers as hpd
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,15 +31,6 @@ PRIORS = {"alpha": (0.0, 10_000.0), "beta": (0.0, 40.0), "n": (0.0, 40.0)}
 
 def format_millions(paths: float) -> str:
     return f"{paths / 1e6:g}M"
-
-
-def load_module(name: str, path: Path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"Cannot load {path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def run_dir(seed: int) -> Path:
@@ -96,10 +87,6 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--no-resampling", action="store_true")
     args = parser.parse_args()
-    hpd = load_module("rep_hpd", ROOT / "scripts/plot_rep_R50_jasa_hpd_contours.py")
-    rounds_plot = load_module(
-        "rep_2d_rounds", ROOT / "scripts/plot_rep_parameter_guidance_2d_all_rounds.py"
-    )
     output_dir = (
         BASE / "figures/no_resampling_parameter_guidance_2d_budgets"
         if args.no_resampling
@@ -215,8 +202,8 @@ def main() -> None:
         for row_i, (x_param, y_param, y_label) in enumerate(pairs):
             ax = axes[row_i, col]
             all_systems = target_forward_systems + target_systems
-            xlim = rounds_plot.parameter_limits(all_systems, reference, x_param)
-            ylim = rounds_plot.parameter_limits(all_systems, reference, y_param)
+            xlim = hpd.parameter_limits(all_systems, reference, x_param)
+            ylim = hpd.parameter_limits(all_systems, reference, y_param)
             xx, yy = np.meshgrid(
                 np.linspace(*xlim, 120),
                 np.linspace(*ylim, 120),

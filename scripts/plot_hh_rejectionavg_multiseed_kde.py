@@ -30,7 +30,7 @@ REFERENCE_PATH = (
 )
 
 METHODS = ("em", "ls", "lt")
-H_VALUES = (0.02, 0.05, 0.1, 0.2)
+H_VALUES = (0.01, 0.02, 0.05, 0.075, 0.1)
 SEEDS = range(1, 6)
 # Replacement runs completed the h=0.01 grid after several original jobs
 # stopped before the final retained round.

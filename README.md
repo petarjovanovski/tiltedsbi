@@ -17,6 +17,10 @@ scripts used to produce every figure and table in the paper:
 
 ## Repository layout
 
+Start with the [editable examples](examples/README.md) for model setup,
+explicit splitting schedules, separate network training, and forward or tilted
+ABC--SMC. The small examples and inference smoke checks run through CTest.
+
 | Path | Contents |
 | --- | --- |
 | `include/sim/` | CASR ↔ Lamperti maps and splitting steppers (`casr_steppers.hpp`, `splitting.hpp`), drift–diffusion (kick–drift–kick) splitting (`kick_drift_kick.hpp`), noise generators, time stepping (`solvers.hpp`), boundary handling, and the models: Lotka–Volterra, repressilator, NF-κB, Hodgkin–Huxley. |
@@ -90,17 +94,21 @@ alternative solvers, observation models and summary modes) were removed.
 τ² (`c_selected` in calibration files, `tau_squared_internal` in the
 calibration output). The paper reports τ. The calibrated values are
 
-| Model | τ² (code) | τ (paper) |
-| --- | ---: | ---: |
-| Lotka–Volterra (θ₂) | 0.000377618 | 0.0194 |
-| Repressilator | 0.0216745 | 0.1472 |
-| NF-κB | 0.192634 | 0.4389 |
+| Model | Calibration parameters | Summaries per parameter | τ² (code) | τ (paper) |
+| --- | ---: | ---: | ---: | ---: |
+| Lotka–Volterra (θ₂) | 500 | 50 | 0.000377618 | 0.0194 |
+| Repressilator | 100 | 50 | 0.0216745 | 0.1472 |
+| NF-κB | 500 | 50 | 0.192634 | 0.4389 |
+
+The [release verification record](results/release_verification.md) describes
+the small Cosmos checks and the differences from the historical implementation.
 
 ## Versions
 
-The tag `paper` is the code that produced the published results. The commits
-after it correct two errors found afterwards; they change the numbers, so use
-`git checkout paper` to reproduce the paper exactly.
+The tag `paper` archives the initial release before the two numerical corrections
+below. Current code includes both corrections. Regenerating figures from saved
+particles uses the original inference outputs. New inference runs with the
+corrected code can produce different numerical results.
 
 - **Proposal sampler** (`draw_proposals` in `abc/bank_abc_smc.hpp`, used by
   `guided_abc_smc`: the Section 5.1 runs and the Hodgkin–Huxley runs of

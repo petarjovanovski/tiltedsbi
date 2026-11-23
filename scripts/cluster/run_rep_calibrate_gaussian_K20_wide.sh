@@ -9,7 +9,8 @@
 #SBATCH -e logs/rep_cal_gauss_K20_wide_%j.err
 
 set -euo pipefail
-cd ~/CASRProject
+PROJECT="${PROJECT:-${SLURM_SUBMIT_DIR:-$HOME/CASRProject}}"
+cd "$PROJECT"
 mkdir -p logs
 
 module load SoftwareTree/Milan
@@ -18,12 +19,8 @@ module load bioconda/bio-suite-py3.12-torch
 
 DATA_DIR="data/rep_partial_K20_A10_T10_N1M_wide"
 
-python scripts/write_lightning_metadata.py \
-  --x-bin        "${DATA_DIR}/prior_x_N1000000_D3_T51.bin" \
-  --theta-bin    "${DATA_DIR}/prior_theta_N1000000_P3.bin" \
-  --out-dir      "${DATA_DIR}/lightning" \
-  --torchscript-name rep_regressor_K20_wide.pt \
-  --log-target
+# Training writes the metadata, including its actual preprocessing settings.
+test -f "${DATA_DIR}/lightning/metadata.json"
 
 ./build_torch/rep_calibrate_gaussian \
   --data-dir "${DATA_DIR}"
