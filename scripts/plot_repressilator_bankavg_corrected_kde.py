@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import os
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -19,30 +20,35 @@ from plot_repressilator_p50_kde_contours import (
     weighted_quantile,
 )
 
-ROOT = Path(
+ROOT = Path(os.environ.get("DATA_DIR",
     "data/repressilator_inference_stability/"
-    "repressilator_full4_k20_x0_40_20_60_T100_obs2_sigma0_"
-    "goldemAref10000Aprior10000_N300000"
-)
+    "repressilator_summary_retrain_full4_k20_x0_40_20_60_T100_obs2_sigma0_"
+    "goldemAref10000Aprior10000_N1000000"
+))
 OUT = ROOT / "plots_kde_corrected"
 SEEDS = (42, 43, 44, 45, 46)
 AS = (200, 100, 40, 20)
 OBS_DT = 2.0
 PAIRS = (("alpha0", "alpha"), ("alpha0", "n"))
 COLORS = {"em": "#2166ac", "split": "#d6604d"}
-REFERENCE_PATH = (
+REFERENCE_PATH = Path(os.environ.get("REFERENCE_PATH", str(
     ROOT
-    / "reference_continued_em_A10000_P50_M1000_eps0p04511495_seed9102"
-    / "repressilator_em_nn_full_full4_A10000_P50_seed9102_particles.csv"
-)
+    / "posterior_bankavg_q25q50_M10000_P50_seed42/em_A1000_reference"
+    / "repressilator_em_nn_full_full4_A1000_P50_seed42_particles.csv"
+)))
 
 
 def particle_path(method: str, a_value: int, seed: int) -> Path:
+    filename = f"repressilator_{method}_nn_full_full4_A{a_value}_P50_seed{seed}_particles.csv"
+    pipeline_path = (ROOT / f"posterior_bankavg_q25q50_M10000_P50_seed{seed}"
+                     / f"{method}_A{a_value}" / filename)
+    if pipeline_path.is_file():
+        return pipeline_path
     base = ROOT / f"bankavg_target_preserving_M10000_seed{seed}"
     return (
         base
         / f"abc_direct_bank_{method}_A{a_value}_P50_N10000_R20_seed{seed}"
-        / f"repressilator_{method}_nn_full_full4_A{a_value}_P50_seed{seed}_particles.csv"
+        / filename
     )
 
 

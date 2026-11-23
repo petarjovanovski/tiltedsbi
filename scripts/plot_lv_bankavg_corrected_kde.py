@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import os
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -22,10 +23,10 @@ from plot_lv_final_p50_kde_contours import (
     read_final,
 )
 
-BASE = Path(
-    "data/_to_delete/lv_inference_stability/"
+BASE = Path(os.environ.get("DATA_DIR",
+    "data/lv_inference_stability/"
     "lv_final_obsdt2_T100_sigma0_goldemAref10000Aprior10000_N300000_P50_M10000"
-)
+))
 OUT = BASE / "plots_kde_corrected"
 SEEDS = (42, 43, 44, 45, 46)
 AS = (200, 10, 4, 2)
@@ -35,11 +36,15 @@ PAIRS = (("theta2", "theta1"), ("theta2", "theta3"))
 
 
 def particle_path(method: str, a_value: int, seed: int) -> Path:
+    filename = f"{method}_nn_A{a_value}_P50_seed{seed}_particles.csv"
+    pipeline_path = BASE / f"abc_nn_{method}_P50" / filename
+    if pipeline_path.is_file():
+        return pipeline_path
     return (
         BASE
         / f"bankavg_target_preserving_M10000_seed{seed}"
         / f"abc_nn_{method}_P50"
-        / f"{method}_nn_A{a_value}_P50_seed{seed}_particles.csv"
+        / filename
     )
 
 

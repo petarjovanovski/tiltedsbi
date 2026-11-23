@@ -31,11 +31,23 @@ function(casr_executable name source)
 endfunction()
 
 if(BUILD_TESTING)
-  foreach(test_name rejection_bank tilting_mechanism nfkb_paired_pipeline)
+  foreach(test_name rejection_bank tilting_mechanism nfkb_paired_pipeline inference_smoke)
     casr_executable(test_${test_name} tests/test_${test_name}.cpp)
     target_compile_options(test_${test_name} PRIVATE -UNDEBUG)
     add_test(NAME ${test_name} COMMAND test_${test_name})
   endforeach()
+endif()
+
+# Small executable examples use the same solvers and inference API as the drivers.
+casr_executable(example_integrators examples/integrators.cpp)
+target_include_directories(example_integrators PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_options(example_integrators PRIVATE -UNDEBUG)
+if(BUILD_TESTING)
+  add_test(NAME example_integrators COMMAND example_integrators)
+endif()
+if(USE_TORCH)
+  casr_executable(example_abc_smc examples/abc_smc.cpp TORCH)
+  target_include_directories(example_abc_smc PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 endif()
 
 # Lotka--Volterra

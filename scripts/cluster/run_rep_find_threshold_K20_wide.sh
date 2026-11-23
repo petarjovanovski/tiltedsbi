@@ -9,7 +9,8 @@
 #SBATCH -e logs/rep_thresh_K20_wide_%j.err
 
 set -euo pipefail
-cd ~/CASRProject
+PROJECT="${PROJECT:-${SLURM_SUBMIT_DIR:-$HOME/CASRProject}}"
+cd "$PROJECT"
 mkdir -p logs
 
 module load SoftwareTree/Milan

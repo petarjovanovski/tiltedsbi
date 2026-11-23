@@ -317,7 +317,7 @@ def main() -> None:
         mechanism_axes[0],
         scan,
         "free_energy_tau",
-        r"$A_{\theta_2}(\hat\tau)$",
+        r"$F_{\theta_2}(\hat\tau)$",
         log_y=True,
     )
     mechanism_axes[0].set_ylim(0.45, 1.0e4)
@@ -330,7 +330,7 @@ def main() -> None:
     )
     mechanism_axes[1].axhline(0.5, color=BLACK, lw=0.65, ls=":")
     mechanism_axes[1].set_ylim(0, 0.78)
-    mechanism_axes[1].set_title("Normalized bank ESS", pad=3)
+    mechanism_axes[1].set_title("Normalized ESS", pad=3)
     plot_scan(
         mechanism_axes[2],
         scan,
