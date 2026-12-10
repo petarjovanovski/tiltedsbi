@@ -1,31 +1,12 @@
 cff-version: 1.2.0
-message: "If you use this software, please cite the accompanying paper."
-title: "Exponentially Tilted SBI and Splitting Methods for Square-Root Diffusions"
+message: "Please cite this software when using the code; see README.md for the accompanying methods paper."
+title: "tiltedsbi"
 type: software
 license: MIT
+repository-code: "https://github.com/petarjovanovski/tiltedsbi"
+url: "https://github.com/petarjovanovski/tiltedsbi"
 authors:
   - family-names: Jovanovski
     given-names: Petar
     affiliation: "Centre for Mathematical Sciences, Lund University"
-  - family-names: Golightly
-    given-names: Andrew
-    affiliation: "Department of Mathematical Sciences, Durham University"
-  - family-names: Picchini
-    given-names: Umberto
-    affiliation: "Department of Mathematical Sciences, Chalmers University of Technology and the University of Gothenburg"
-  - family-names: Tamborrino
-    given-names: Massimiliano
-    affiliation: "Department of Statistics, University of Warwick"
-preferred-citation:
-  type: article
-  title: "Exponentially Tilted SBI and Splitting Methods for Square-Root Diffusions"
-  authors:
-    - family-names: Jovanovski
-      given-names: Petar
-    - family-names: Golightly
-      given-names: Andrew
-    - family-names: Picchini
-      given-names: Umberto
-    - family-names: Tamborrino
-      given-names: Massimiliano
-  year: 2026
+abstract: "Simulation and ABC-SMC software accompanying https://arxiv.org/html/2612.00208v1."

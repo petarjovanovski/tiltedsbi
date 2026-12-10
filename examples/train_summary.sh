@@ -10,5 +10,5 @@ x_bin=$1
 theta_bin=$2
 output_dir=$3
 shift 3
-exec "${PYTHON:-python3}" "$project/scripts/training/train_nfkb_lightning.py" \
+exec "${PYTHON:-python3}" "$project/scripts/training/train_summary_network.py" \
   --x-bin "$x_bin" --theta-bin "$theta_bin" --out-dir "$output_dir" "$@"

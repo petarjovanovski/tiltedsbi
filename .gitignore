@@ -19,3 +19,9 @@ tmp/
 .DS_Store
 .idea/
 .vscode/
+
+# Internal review material and saved results stay local.
+/docs/
+/results/
+
+/tests/

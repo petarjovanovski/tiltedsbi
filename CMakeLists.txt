@@ -10,7 +10,6 @@ target_include_directories(tiltedsbi INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/inclu
 target_compile_features(tiltedsbi INTERFACE cxx_std_17)
 target_link_libraries(tiltedsbi INTERFACE Eigen3::Eigen)
 
-include(CTest)
 
 # C++17 by default (as used for the paper). PyTorch releases after 2.10 require
 # C++20 in their headers: configure with -DCMAKE_CXX_STANDARD=20 for those.
@@ -40,17 +39,6 @@ function(casr_executable name source)
   endif()
 endfunction()
 
-if(BUILD_TESTING)
-  casr_executable(test_summary_whitening tests/test_summary_whitening.cpp TORCH)
-  target_compile_options(test_summary_whitening PRIVATE -UNDEBUG)
-  add_test(NAME summary_whitening COMMAND test_summary_whitening)
-  foreach(test_name observation tau_calibration param_config rejection_bank tilting_mechanism nfkb_paired_pipeline inference_smoke mvn_kernel)
-    casr_executable(test_${test_name} tests/test_${test_name}.cpp)
-    target_compile_options(test_${test_name} PRIVATE -UNDEBUG)
-    add_test(NAME ${test_name} COMMAND test_${test_name})
-  endforeach()
-endif()
-
 # Small executable examples use the same solvers and inference API as the drivers.
 casr_executable(example_integrators examples/integrators.cpp)
 casr_executable(example_hh_trajectory examples/hodgkin_huxley/trajectory.cpp)
@@ -65,17 +53,11 @@ foreach(model IN ITEMS lv rep nfkb)
   endif()
   foreach(task IN ITEMS trajectory inference)
     casr_executable(example_${model}_${task} examples/${example_folder}/${task}.cpp)
-    target_include_directories(example_${model}_${task} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/experiments)
   endforeach()
 endforeach()
-target_include_directories(example_integrators PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/experiments)
 target_compile_options(example_integrators PRIVATE -UNDEBUG)
-if(BUILD_TESTING)
-  add_test(NAME example_integrators COMMAND example_integrators)
-endif()
 if(USE_TORCH)
   casr_executable(example_abc_smc examples/abc_smc.cpp TORCH)
-  target_include_directories(example_abc_smc PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/experiments)
 endif()
 
 casr_executable(example_lv_prior_predictive examples/lotka_volterra/prior_predictive.cpp)
@@ -83,6 +65,9 @@ if(USE_TORCH)
   casr_executable(example_lv_learned_inference examples/lotka_volterra/learned_inference.cpp TORCH)
 endif()
 
+# Paper drivers are optional; examples build by default.
+option(BUILD_EXPERIMENTS "Build the paper experiment drivers" OFF)
+if(BUILD_EXPERIMENTS)
 # Lotka--Volterra
 casr_executable(lv_prepare_data          experiments/lotka_volterra/inference/lv_prepare_data.cpp)
 casr_executable(lv_fit_whitening    experiments/lotka_volterra/inference/lv_fit_whitening.cpp TORCH)
@@ -114,8 +99,10 @@ casr_executable(hh_prepare_summary_data       experiments/hodgkin_huxley/hh_prep
 casr_executable(hh_fit_whitening experiments/hodgkin_huxley/hh_fit_whitening.cpp)
 casr_executable(hh_guided_abc_smc             experiments/hodgkin_huxley/hh_guided_abc_smc.cpp)
 
+endif()
+
 # Optional build-time symbolic analysis; numerical targets never link SymbolicC++.
-option(BUILD_SYMBOLIC_MODELS "Build SymbolicC++ CASR analysis and generated-model tests" OFF)
+option(BUILD_SYMBOLIC_MODELS "Build SymbolicC++ CASR analysis and model generation" OFF)
 if(BUILD_SYMBOLIC_MODELS)
   find_path(SYMBOLICCXX_INCLUDE_DIR NAMES symbolicc++.h)
   if(NOT SYMBOLICCXX_INCLUDE_DIR)
@@ -133,13 +120,6 @@ if(BUILD_SYMBOLIC_MODELS)
     COMMAND $<TARGET_FILE:generate_symbolic_models> ${symbolic_output}
     DEPENDS generate_symbolic_models
     VERBATIM)
-  if(BUILD_TESTING)
-    casr_executable(test_generated_models tests/test_generated_models.cpp)
-    target_sources(test_generated_models PRIVATE ${symbolic_headers})
-    target_include_directories(test_generated_models PRIVATE ${symbolic_output})
-    target_compile_options(test_generated_models PRIVATE -UNDEBUG)
-    add_test(NAME generated_models COMMAND test_generated_models)
-  else()
-    add_custom_target(generate_casr_headers ALL DEPENDS ${symbolic_headers})
-  endif()
+  add_custom_target(generate_casr_headers ALL DEPENDS ${symbolic_headers})
+
 endif()

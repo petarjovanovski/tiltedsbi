@@ -8,11 +8,10 @@ Download and extract [SymbolicC++ 3.35](https://symboliccpp.sourceforge.net/). I
 cmake -S . -B build-symbolic \
   -DBUILD_SYMBOLIC_MODELS=ON \
   -DSYMBOLICCXX_INCLUDE_DIR=/path/to/SymbolicC++/headers
-cmake --build build-symbolic --target test_generated_models
-ctest --test-dir build-symbolic -R generated_models --output-on-failure
+cmake --build build-symbolic --target generate_casr_headers
 ```
 
-The build writes four headers and `casr_report.txt` in `build-symbolic/generated_models/`. The numerical test deliberately has no SymbolicC++ include path. Without this optional flag the package builds normally without SymbolicC++.
+The build writes four headers and `casr_report.txt` in `build-symbolic/generated_models/`. The generated numerical headers do not require SymbolicC++. Without this optional flag the package builds normally without SymbolicC++.
 
 ## Interface
 
@@ -45,10 +44,10 @@ Coefficient expressions are bound to numerical C++ through `Binding` entries. Op
 
 For NF-κB, freezing `Ka` and `A` gives `L=TIKK*omega-Ka`, `q=kp*g(A)` and `r=TNF*ka`. The active branch has coefficients `(qL,-q-r,qL,r-q)`; the inactive branch has `(0,-r,0,r)`. The tool verifies each branch separately, but does not choose or integrate threshold crossings. Keep the existing `NFkB::ndn_drift_operator`, which already handles the piecewise drift flow. Generated `component_params(7,...)` throws to prevent treating it as globally affine. The generated propensities and EM update still include its clipping.
 
-HH is tested through its actual drift and variance, not an invented chemical-reaction representation. Its output is a coefficient adapter, including voltage's affine drift and zero variance. The existing voltage ODE update and gate boundary rules remain explicit parts of its solver.
+HH is represented through its actual drift and variance, not an invented chemical-reaction representation. Its output is a coefficient adapter, including voltage's affine drift and zero variance. The existing voltage ODE update and gate boundary rules remain explicit parts of its solver.
 
 ## Domain and performance
 
 Analysis assumes independent state symbols and valid nonnegative propensities/variances on a declared state domain. It checks algebraic structure, not global positivity, existence of solutions or boundary behavior. Projection/clamping at the domain boundary is distinct from the interior CASR equations. A failure to establish zero second derivatives is reported as separate treatment, not a proof of non-affinity. Piecewise expressions require explicitly specified branches.
 
-The generated code contains only `double` arithmetic and ordinary numerical functions: no symbolic substitution, differentiation or interpreted expression evaluation occurs during simulation. Stoichiometric noise aggregation preserves shared reaction increments. Numeric equivalence is checked against the handwritten models on 100 sampled state/parameter configurations, including both IKK branches; LV trajectories are compared under EM and Lamperti splitting. A local coefficient-only timing probe found LV comparable and repressilator faster, but HH approximately twice as slow as its handwritten coefficient function; this is not an end-to-end solver benchmark. The handwritten production models remain unchanged. Exact runtime equivalence is not guaranteed: emitted formulas and compiler optimization can differ from handwritten code and model-specific caches.
+The generated code contains only `double` arithmetic and ordinary numerical functions: no symbolic substitution, differentiation or interpreted expression evaluation occurs during simulation. Stoichiometric noise aggregation preserves shared reaction increments. Development checks compared numeric equivalence against the handwritten models on 100 sampled state/parameter configurations, including both IKK branches; LV trajectories are compared under EM and Lamperti splitting. A local coefficient-only timing probe found LV comparable and repressilator faster, but HH approximately twice as slow as its handwritten coefficient function; this is not an end-to-end solver benchmark. The handwritten production models remain unchanged. Exact runtime equivalence is not guaranteed: emitted formulas and compiler optimization can differ from handwritten code and model-specific caches.

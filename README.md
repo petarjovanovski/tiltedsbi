@@ -1,110 +1,79 @@
-# Exponentially Tilted SBI and Splitting Methods for Square-Root Diffusions
+# tiltedsbi
 
-Code accompanying the paper
+C++ simulation and approximate Bayesian computation for multivariate stochastic
+differential equations, with Python training of neural summary statistics.
+The package provides Lamperti-based coordinate splitting, noise–drift–noise
+(NDN) splitting, and forward and exponentially tilted ABC–SMC.
 
-> P. Jovanovski, A. Golightly, U. Picchini, M. Tamborrino.
-> *Exponentially Tilted SBI and Splitting Methods for Square-Root Diffusions.* 2026.
+Software developed by **Petar Jovanovski** at Lund University.
 
-The repository contains two header-only C++17 components and the drivers and
-scripts used to produce every figure and table in the paper:
-
-1. **Structure-preserving splitting for conditionally affine square-root (CASR)
-   SDEs**: Lamperti-based splitting for chemical Langevin equations and a
-   stochastic Hodgkin–Huxley model (`include/sim/`).
-2. **Exponentially tilted ABC–SMC** with the full-bank likelihood estimator, the
-   free-energy lookahead parameter proposal, the tilt-weighted tolerance update
-   and automatic calibration of the tilting scale (`include/abc/`).
+Accompanying paper: P. Jovanovski, A. Golightly, U. Picchini and M. Tamborrino,
+[Exponentially Tilted SBI and Splitting Methods for Conditionally Affine
+Square-Root Diffusions](https://arxiv.org/html/2612.00208v1).
 
 ## Repository layout
 
-Start with the [editable examples](examples/README.md) for model setup,
-explicit splitting schedules, separate network training, and forward or tilted
-ABC--SMC. The small examples and inference smoke checks run through CTest.
-
 | Path | Contents |
 | --- | --- |
-| `include/sim/` | CASR ↔ Lamperti maps and splitting steppers (`casr_steppers.hpp`, `splitting.hpp`), drift–diffusion (kick–drift–kick) splitting (`noise_drift_noise.hpp`), noise generators, time stepping (`solvers.hpp`), boundary handling, and the models: Lotka–Volterra, repressilator, NF-κB, Hodgkin–Huxley. |
-| `include/abc/` | Bank ABC–SMC (`abc_smc.hpp`), summary whitening (`summary_whitening.hpp`), calibration I/O (`summary_io.hpp`), tilting-scale calibration (`tau_calibration.hpp`), Gaussian mixture kernels, TorchScript summary wrapper. |
-| `experiments/<model>/` | Command-line drivers: data preparation, calibration, inference, numerical comparisons. `*_common.hpp` holds each model's solvers shared by its drivers. |
-| `scripts/training/` | Summary-network training (shared by the learned-summary models). |
-| `scripts/plotting/` | Plotting scripts for the paper figures. |
-| `scripts/calibration/` | Initial-tolerance selection utility. |
-| `scripts/cluster/` | The Slurm scripts for the paper runs (see below). |
-| `tests/` | Unit tests for the bank likelihood, the tilting quantities, the NF-κB K<sub>n</sub> drift flow and the proposal sampler. |
-| `results/tilted_sbi/` | The numerical tables behind the tilted-SBI section (median errors per budget, forward first-passage budgets, terminal run statistics). |
+| `include/sim/` | Models, numerical steppers, splitting schedules, Brownian increments and observation handling. |
+| `include/abc/` | Priors, Gaussian proposals, summary whitening, tilting calibration, ABC–SMC and output. |
+| `examples/` | Editable simulation, training and inference examples. |
+| `experiments/` | Paper drivers and reproduction scripts, organized by model and task. |
+| `scripts/training/` | Shared Python summary-network trainer. |
+
+## Installation and building
+
+Requirements: a C++17 compiler, CMake ≥ 3.12 and Eigen. Install Eigen with
+`brew install eigen` on macOS or `sudo apt-get install libeigen3-dev` on Ubuntu.
+Python training and plotting dependencies are listed in `requirements.txt`.
+
+```bash
+python3 -m pip install -r requirements.txt
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j 4
+```
+
+This builds the examples. Learned-summary inference also requires libtorch,
+which can be supplied by the Python PyTorch installation:
+
+```bash
+cmake -S . -B build-torch -DCMAKE_BUILD_TYPE=Release -DUSE_TORCH=ON \
+  -DCMAKE_PREFIX_PATH="$(python3 -c 'import torch; print(torch.utils.cmake_prefix_path)')"
+cmake --build build-torch -j 4
+```
+
+For PyTorch releases whose headers require C++20, add
+`-DCMAKE_CXX_STANDARD=20`. On Linux, make the PyTorch `lib/` directory available
+through `LD_LIBRARY_PATH` when running the executables.
 
 ## Lotka–Volterra: simulate, train, infer
 
-Settings are inside the example source files; executables take no arguments.
-Run from the repository root:
+Run from the repository root. Settings live inside the example source files;
+the executables take no arguments.
 
 ```bash
-cmake -S . -B build
-cmake --build build --target example_lv_trajectory example_lv_prior_predictive example_lv_inference -j 4
 ./build/example_lv_trajectory
 python3 examples/lotka_volterra/plot_trajectory.py
 ./build/example_lv_prior_predictive
 python3 examples/lotka_volterra/train_summary.py
-```
-
-`trajectory.cpp` instantiates the model and chooses the splitting schedule.
-`prior_predictive.cpp` specifies the uniform prior and generates training pairs;
-`train_summary.py` trains and exports the summary network using Python Lightning.
-The defaults are small demonstrations, not paper experiments.
-
-For inference using that network, configure with libtorch as below, then:
-
-```bash
-cmake --build build-torch --target example_lv_learned_inference -j 4
 ./build-torch/example_lv_learned_inference
 ```
 
-This forward ABC–SMC example loads `data/lv_example/observed.csv`, fits whitening
-from the training summaries, and saves weighted particles under
-`data/lv_example/learned_posterior/`. Set `directory` in
-`examples/lotka_volterra/plot_marginals.py` to that folder to plot them.
-Alternatively, `./build/example_lv_inference` runs without Torch using handwritten
-summaries; then run `python3 examples/lotka_volterra/plot_marginals.py` unchanged.
-The [LV example guide](examples/lotka_volterra/README.md) lists the files.
+`trajectory.cpp` specifies the model, parameters, integrator and observation
+grid. `prior_predictive.cpp` specifies the prior and generates training pairs.
+`train_summary.py` trains and exports the summary network. Finally,
+`learned_inference.cpp` loads the observations and network and runs forward
+ABC–SMC. These small examples illustrate usage rather than reproduce the paper.
 
-## Requirements
-
-- A C++17 compiler and CMake ≥ 3.12 (tested with GCC 11.4 and 13.3, CMake 3.28).
-- Eigen (on macOS: `brew install eigen`).
-- **libtorch** for the learned-summary pipelines (Lotka–Volterra, repressilator,
-  NF-κB). The Hodgkin–Huxley pipeline uses hand-written summaries and does not
-  need it. The libtorch shipped with the PyTorch Python package is sufficient.
-- Python 3 with the packages in `requirements.txt` (versions as used; Python 3.14)
-  for training the summary networks and plotting.
-
-## Building
-
-Without libtorch (simulators, Hodgkin–Huxley pipeline, tests):
-
-```bash
-cmake -S . -B build
-cmake --build build -j
-(cd build && ctest)
-```
-
-With libtorch (needed for the learned-summary pipelines):
-
-```bash
-TORCH_CMAKE=$(python -c 'import torch; print(torch.utils.cmake_prefix_path)')
-cmake -S . -B build-torch -DUSE_TORCH=ON -DCMAKE_PREFIX_PATH="$TORCH_CMAKE"
-cmake --build build-torch -j
-```
-
-The paper used PyTorch 2.10 with C++17. Newer PyTorch releases require C++20
-in their headers. For those, add `-DCMAKE_CXX_STANDARD=20` (the code compiles
-under both standards). On Linux, add the PyTorch `lib/` directory to
-`LD_LIBRARY_PATH` at run time.
-Drivers print their options with `--help`. Drivers that need libtorch stop
-with an explicit message when built without it.
+For an inference example without Torch, run `./build/example_lv_inference`,
+then `python3 examples/lotka_volterra/plot_marginals.py`. To plot learned-summary
+results, change that plotting script's directory to
+`data/lv_example/learned_posterior/`. See the [examples](examples/README.md)
+for the four models and configurable paths.
 
 ## Main ABC headers
 
-All names below are in the `abc` namespace. See the [examples](examples/README.md) for usage and the [user guide](docs/user_guide.tex) for details.
+All names below are in the `abc` namespace. See the [examples](examples/README.md) for usage.
 
 | Header | Main types and functions |
 | --- | --- |
@@ -141,140 +110,101 @@ Input and output are component-major. The selected components appear in the requ
 
 ## Optional symbolic model construction
 
-`sim/symbolic/casr_analysis.hpp` uses SymbolicC++ to identify conditionally affine drift/variance from symbolic propensities and stoichiometry, then generate numerical C++ model headers. SymbolicC++ is an optional build-time dependency; generated solvers do not use symbols. The four-model example identifies LV and repressilator CASR coordinates, flags NF-κB's clipped `Kn` equation, and separates HH's voltage ODE from its three stochastic gates. See [the generator example](examples/symbolic/README.md) for setup, assumptions and tests.
-
-## Where the paper's method lives in the code
-
-| Paper | Code |
-| --- | --- |
-| Full-bank likelihood estimator, eq. (full-bank-estimator) | `evaluate_abc` and `evaluate_squared_distances` in `abc/abc_smc.hpp` |
-| Tilt weights ρ, free energy −log Ẑ | `compute_tilted_weights` and `evaluate_squared_distances` |
-| Lookahead ancestor weights and proposal, eqs. (lookahead-ancestor-weights)–(lookahead-complete-weight-unnormalized) | `tilted_ancestor_weights`; `GaussianMixtureProposal::sample` and `log_density` |
-| Tilt-weighted tolerance update, eq. (distance-choice) | `weighted_accepted_squared_distance`; `next_threshold` with `ThresholdRule::TiltWeightedAcceptedDistance` |
-| Calibration of the tilting scale | `find_tau_root` and `summarize_tau` in `abc/tau_calibration.hpp` |
-| Lamperti splitting of CASR coordinates | `casr_to_lamperti`, `step_ode_sde_ode` in `sim/casr_steppers.hpp`; schedules in `sim/splitting.hpp` |
-| Drift–diffusion splitting (NDN) for NF-κB | `NFkB::ndn_drift_operator` (exact affine drift sweeps) in `sim/models/nfkb.hpp`, between two half-step diffusion kicks (`simulate_noise_drift_noise` in `experiments/nfkb/inference/nfkb_common.hpp`) |
-| Absorption at zero in Lamperti coordinates | the `alpha = gamma = 0` stopping rule in `sim/casr_steppers.hpp` |
-
-The tilted runs of Section 5.1 use `guided_abc_smc` (in `abc_smc.hpp`) with
-`--threshold-rule rho-weighted-accepted-mean --parameter-guidance` (the exponent
-on Ẑ is λ = 1, as in the paper), `--min-acceptance 0.015 --cap-factor 200`. The
-forward baselines use the same driver with `--threshold-rule distance-median`
-and no `--parameter-guidance`. Each round proposes until `--particles` proposals
-have a positive likelihood estimate or `cap-factor × particles` proposals were
-made; a run stops when the acceptance rate falls below `--min-acceptance`.
-
-The code contains only what the paper's runs use. Exploratory variants
-(summary-space resampling, other tolerance controllers and threshold rules,
-alternative solvers, observation models and summary modes) were removed.
-
-**Units of the tilting scale.** The code stores and reads the *squared* scale
-τ² (`c_selected` in calibration files, `tau_squared_internal` in the
-calibration output). The paper reports τ. The calibrated values are
-
-| Model | Calibration parameters | Summaries per parameter | τ² (code) | τ (paper) |
-| --- | ---: | ---: | ---: | ---: |
-| Lotka–Volterra (θ₂) | 500 | 50 | 0.000377618 | 0.0194 |
-| Repressilator | 100 | 50 | 0.0216745 | 0.1472 |
-| NF-κB | 500 | 50 | 0.192634 | 0.4389 |
-
-The [release verification record](results/release_verification.md) describes
-the small Cosmos checks and the differences from the historical implementation.
-
-## Versions
-
-The tag `paper` archives the initial release before the two numerical corrections
-below. Current code includes both corrections. Regenerating figures from saved
-particles uses the original inference outputs. New inference runs with the
-corrected code can produce different numerical results.
-
-- **Proposal sampler** (`draw_proposals` in `abc/abc_smc.hpp`, used by
-  `guided_abc_smc`: the Section 5.1 runs and the Hodgkin–Huxley runs of
-  Section 5.2). The paper version draws the ancestors by systematic
-  resampling and then retries the Gaussian perturbation of the *same* ancestor
-  until it falls inside the prior. That samples each mixture component truncated
-  separately, which is not the density `mixture_log_q` assigns in the importance
-  weight. The fix redraws the ancestor on every attempt, so accepted draws follow
-  the mixture restricted to the prior.
-- **NF-κB K<sub>n</sub> drift flow** (`kn_drift_flow` in `sim/models/nfkb.hpp`,
-  used by the NDN kick–drift–kick solver). The activation term of K<sub>n</sub> is
-  proportional to `max(0, TIKK·Ω − Kn − Ka)`, so its drift is piecewise affine
-  with a kink. The paper version linearised it with a finite-difference slope at
-  0 and 1, which is wrong past the kink. The fix integrates the piecewise flow
-  exactly (checked against RK4 in `tests/test_nfkb_paired_pipeline.cpp`). This
-  affects every NF-κB kick–drift–kick simulation: the tilted-SBI data, training
-  set and runs, and the NDN arms of Section 5.2.
+`sim/symbolic/casr_analysis.hpp` uses SymbolicC++ to identify conditionally affine drift/variance from symbolic propensities and stoichiometry, then generate numerical C++ model headers. SymbolicC++ is an optional build-time dependency; generated solvers do not use symbols. The four-model example identifies LV and repressilator CASR coordinates, flags NF-κB's clipped `Kn` equation, and separates HH's voltage ODE from its three stochastic gates. See [the generator example](examples/symbolic/README.md) for setup and assumptions.
 
 ## Reproducing the paper
 
-The experiments ran on a Slurm cluster. `scripts/cluster/` holds the scripts,
-updated to the command lines of this code. To use them elsewhere, change the `#SBATCH -A`/`-p` lines and the
-module setup in `casr_env.sh`. Each script documents its parameters at the top
-and accepts overrides through environment variables. The plotting scripts read
-the run outputs from `data/...` paths relative to the repository root. The
-simulation outputs themselves (~14 GB) are not part of this repository.
+Paper executables are enabled separately:
 
-### Tilted SBI (Section 5.1)
+```bash
+cmake -S . -B build-torch -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_EXPERIMENTS=ON -DUSE_TORCH=ON \
+  -DCMAKE_PREFIX_PATH="$(python3 -c 'import torch; print(torch.utils.cmake_prefix_path)')"
+cmake --build build-torch -j 4
+```
 
-All three models follow the same sequence: simulate prior-predictive data →
-train the summary network → whiten summaries → calibrate τ → run tilted and
-forward ABC–SMC → plot.
+`experiments/cluster/` contains the Slurm launchers. Before submitting, set
+`PROJECT` to the repository root and adapt the account, partition, Python
+virtual environment and modules in `cluster_environment.sh` and the job scripts.
+Drivers expose their settings through `--help`; launchers specify the paper's
+priors, observation designs, step sizes and random seeds. Numerical settings
+are inside the scripts rather than encoded in their filenames.
 
-| Model | Pipeline | Final runs | Figure script |
-| --- | --- | --- | --- |
-| Lotka–Volterra | `run_lv_theta2_tilting_stage.sh` with `STAGE=prepare`, `train`, `calibrate` (`lv_prepare_data`, `train_nfkb_lightning.py`, `lv_fit_whitening`, `lv_calibrate_tau`) | `run_lv_tilted_abc.sh` | `plot_lv_theta2_mechanism_early_contraction.py` (profile `sigma10-no-resampling`) |
-| Repressilator | `run_rep_prepare_data_K20_wide.sh` → `train_rep_nn_K20_wide.sh` → `run_rep_fit_whitening_K20_wide.sh` → `run_rep_find_threshold_K20_wide.sh` → `run_rep_calibrate_tau_K20_wide.sh` | `run_rep_tilted_abc.sh` | `plot_rep_parameter_guidance_2d_selected_budgets.py --no-resampling` |
-| NF-κB | `submit_nfkb_tilting_pipeline.sh` (prepare → train → calibrate) | `run_nfkb_tilted_abc.sh` | `plot_nfkb_parameter_guidance_3x5_selected_budgets.py --no-resampling` |
+Each inference workflow follows the same stages: generate prior-predictive
+data, train a summary network (or compute HH's handwritten summaries), fit
+summary whitening, and run ABC–SMC. Tilted inference additionally calibrates
+τ using independent summaries at selected prior parameters. Training and
+inference settings belong to each study and should be kept together.
 
-`submit_tilted_abc_runs.sh` submits all runs: `RUN_KIND=tilted` with seeds 71–75
-for every model, and `RUN_KIND=forward` with seeds 60–64 (LV), 53–57
-(repressilator) and 61–65 (NF-κB).
+### Inferential stability — Section 5.1
 
-The reference posteriors are the final populations of forward seeds 60 (LV),
-53 (repressilator) and 61 (NF-κB). `results/tilted_sbi/` holds the median
-errors, forward first-passage budgets and terminal statistics quoted in the text;
-the script that computed them from the run outputs is not included.
+These runs compare numerical schemes and step sizes while using a summary
+network trained on fine-step simulations. HH instead uses voltage summaries.
 
-### Inferential stability (Section 5.2)
+| Model | Preparation and inference | Plotting script in `experiments/plotting/` |
+| --- | --- | --- |
+| Hodgkin–Huxley | `submit_hodgkin_huxley_stability.sh` | `plot_hodgkin_huxley_posterior_stability.py --methods em,ls,lt` |
+| Lotka–Volterra | `submit_lotka_volterra_stability.sh` | `plot_lotka_volterra_posterior_stability.py` |
+| Repressilator | `submit_repressilator_stability_training.sh`, followed by `submit_stability_posteriors.sh` | `plot_repressilator_posterior_stability.py` |
+| NF-κB | `submit_nfkb_stability_training.sh`, followed by `submit_stability_posteriors.sh` | `plot_nfkb_retrained_posterior_stability.py` |
 
-| Model | Pipeline | Inference driver | Figure script |
-| --- | --- | --- | --- |
-| Hodgkin–Huxley | `submit_hh_rejection_bankavg_pipeline.sh` (`generate_hh_observed`, `hh_prepare_summary_data`, `hh_fit_whitening`) | `hh_guided_abc_smc` via `run_hh_rejection_bankavg_standardized.sh` | `plot_hh_rejectionavg_multiseed_kde.py --methods em,ls,lt` |
-| Hodgkin–Huxley (summary error vs h) | `run_hh_summary_native_N200.slurm` | `hh_compare` | `plot_hh_summary_rmse_pub.py` |
-| NF-κB | `submit_nfkb_summary_retrain_N1M_A10000.sh` | `nfkb_abc_experiment` via `submit_summary_retrained_posterior_runs.sh`; `nfkb_summary_stability` | `plot_nfkb_summary_retrained_posteriors.py` (`PAPER_3X4=1`), `plot_nfkb_summary_stability.py` |
-| Lotka–Volterra | `submit_lv_obsdt2_A10000_N300k_p50_pipeline.sh` | `abc_experiment` via `run_lv_bankavg_repeat_task.sh` | `plot_lv_bankavg_corrected_kde.py` |
-| Repressilator | `submit_repressilator_summary_retrain_N1M_A10000.sh` | `repressilator_abc_experiment` via `run_rep_summary_retrained_repeat_task.sh` | `plot_repressilator_bankavg_corrected_kde.py` |
+The shared posterior launcher accepts `REP_TRAIN_JOB` and `NFKB_TRAIN_JOB`
+for training dependencies. It submits both models for `SEED=42` by default; repeat with
+`SEED=43`, `44`, `45` and `46` for the other replicates. Summary-accuracy launchers and plots are also provided for HH and
+NF-κB. Saved simulation outputs are not distributed with the repository.
 
-## Notes
+### Tilted ABC–SMC — Section 5.2
 
-- **NF-κB initial state.** `NFkB::default_x0_counts` sets
-  `NIp = TNFKB·Ω − Nc − NIc − Nn + NIn`. Exact conservation of total NF-κB
-  would subtract `NIn`. All published results use the formula as written, which
-  makes the initial total NF-κB equal to `TNFKB·Ω + 2·NIn(0)`. It is kept
-  unchanged so the code reproduces the paper.
-- **Lotka–Volterra Milstein reference.** `sim/milstein_lv.hpp` approximates
-  the iterated Itô integrals with Wiktorsson's method. An earlier version halved
-  the Lévy area; this is fixed here. The scheme is selected by
-  `abc_experiment --method milstein` and is not used for any result in the paper.
-- **Repressilator measurement noise.** The tilted-SBI data and training set
-  (`rep_prepare_data_K20`) include N(0, 5²) measurement noise, but the τ
-  calibration and the ABC-SMC banks simulate the proteins without it. The
-  paper's results were produced this way.
-- **Acceptance rate.** In `forward_bank_abc_smc`, proposals that fall outside
-  the prior support count as attempts. In `guided_abc_smc` they are redrawn.
-  The tilted and forward runs of Section 5.1 both use `guided_abc_smc`, so their
-  acceptance rates and stopping rule are directly comparable.
+For each model, forward and tilted inference use the same numerical scheme.
+Prepare the data, network and calibration before submitting the comparisons.
+All shell filenames below are in `experiments/cluster/`.
+
+| Model | Preparation stages | Plotting script in `experiments/plotting/` |
+| --- | --- | --- |
+| Lotka–Volterra | `prepare_lotka_volterra_tilting.sh`, with `STAGE=prepare`, then `train`, then `calibrate` | `plot_lotka_volterra_tilting.py` |
+| Repressilator | `prepare_repressilator_tilting_data.sh` → `train_repressilator_tilting_summary.sh` → `fit_repressilator_tilting_whitening.sh` → `select_repressilator_initial_tolerance.sh` → `calibrate_repressilator_tilting.sh` | `plot_repressilator_posterior_contraction.py` |
+| NF-κB | `submit_nfkb_tilting_preparation.sh` submits preparation, training and calibration with dependencies | `plot_nfkb_posterior_contraction.py` |
+
+For example, submit each Repressilator stage only after the previous stage has
+finished successfully. Once all three model calibrations are ready:
+
+```bash
+export PROJECT="$PWD"
+bash experiments/cluster/submit_tilting_comparisons.sh
+```
+
+This submits five forward and five tilted runs per model using the configured
+seeds. The contraction plots select the paper's saved runs by default; no
+historical run-selection flag is needed. Run plotting commands from the
+repository root and match their input directories to the generated outputs:
+
+```bash
+python3 experiments/plotting/plot_lotka_volterra_tilting.py
+python3 experiments/plotting/plot_repressilator_posterior_contraction.py
+python3 experiments/plotting/plot_nfkb_posterior_contraction.py
+```
+
+The plotting scripts use the existing saved-output directory conventions.
+Renaming the scripts does not rename datasets or change simulation settings.
+New stochastic runs need not reproduce the published numerical values exactly.
 
 ## Citation
 
+For the methods, cite the [paper](https://arxiv.org/html/2612.00208v1):
+
 ```bibtex
 @article{jovanovski2026tilted,
-  title  = {Exponentially Tilted {SBI} and Splitting Methods for Square-Root Diffusions},
+  title = {Exponentially Tilted SBI and Splitting Methods for Conditionally Affine Square-Root Diffusions},
   author = {Jovanovski, Petar and Golightly, Andrew and Picchini, Umberto and Tamborrino, Massimiliano},
-  year   = {2026}
+  year = {2026},
+  eprint = {2612.00208},
+  archivePrefix = {arXiv},
+  url = {https://arxiv.org/html/2612.00208v1}
 }
 ```
 
+Software authorship is recorded separately in `CITATION.cff`.
+
 ## License
 
-MIT, see `LICENSE`.
+MIT, see [LICENSE](LICENSE).
