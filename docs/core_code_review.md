@@ -542,3 +542,7 @@ For the GitHub README, a short installation section, one model configuration, a 
 - A finite-value probe compared ESS/free energy between bank and cached calibration implementations; a separate probe demonstrated the different median conventions.
 - These tests do not establish full equivalence of the two ABC engines or validate historical paper runs. The current Gaussian toy thread test does not catch model configuration propagation.
 - Source code was reviewed without changing implementation files. This report is the only new repository file produced for this request.
+
+## Linux observation regression comparison — 10 December 2026
+
+GitHub Linux CI exposed a bitwise comparison between std::normal_distribution(0, sd) and sd * std::normal_distribution(0, 1). The library may evaluate those equivalent expressions with different rounding. The reference-loop comparison now allows eight machine epsilons scaled by output magnitude; exact seeded repeatability of observe_trajectory remains required. Production simulation/observation code is unchanged.

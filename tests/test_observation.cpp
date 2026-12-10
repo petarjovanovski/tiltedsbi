@@ -36,7 +36,14 @@ int main() {
             expected[component * 3 + time] =
                 latent[channels[component] * 3 + time] +
                 (sd > 0. ? normal(generator) : 0.);
-        assert(observed == expected);
+        // libstdc++ may round normal(0, sd) differently from sd * normal(0, 1).
+        // Compare the equivalent formulations within floating-point precision;
+        // repeated calls to our implementation must still match exactly below.
+        for (std::size_t index = 0; index < observed.size(); ++index) {
+          const double tolerance = 8.0 * std::numeric_limits<double>::epsilon() *
+                                   (1.0 + std::abs(expected[index]));
+          assert(std::abs(observed[index] - expected[index]) <= tolerance);
+        }
         assert(observed == sim::observe_trajectory(latent, lv ? 2 : 6, channels,
                                                    sd, mixed_seed));
       }
