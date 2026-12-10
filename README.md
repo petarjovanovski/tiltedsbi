@@ -11,6 +11,75 @@ Accompanying paper: P. Jovanovski, A. Golightly, U. Picchini and M. Tamborrino,
 [Exponentially Tilted SBI and Splitting Methods for Conditionally Affine
 Square-Root Diffusions](https://arxiv.org/html/2612.00208v1).
 
+## Preserving oscillations
+
+![Lotka–Volterra oscillations: Euler–Maruyama and Strang splitting](assets/lv_oscillation_preservation.png)
+
+Lotka–Volterra phase portraits from the paper's saved coupled trajectories.
+Columns increase the integration step; all six main panels share zoomed axes.
+Insets show the full coarse Euler–Maruyama paths beyond the zoom.
+Dashed curves are a fine-step Euler–Maruyama reference. Splitting retains the
+oscillatory orbit as the coarse Euler–Maruyama path departs from it.
+
+The C++ example specifies the model, parameters and coordinate schedule:
+
+```cpp
+using Model = sim::LotkaVolterra;
+using Schedule = sim::Schedule<sim::HalfBlock<0>,
+                               sim::FullBlock<1>, sim::HalfBlock<0>>;
+const double parameters[] = {0.5, 0.0025, 0.3};
+const std::array<double, 2> initial_state = {100.0, 100.0};
+
+// ScalarStrang applies half drift → noise → half drift in Lamperti space.
+auto step = [](double *state, double h, const double *increments,
+               const double *parameters) {
+  sim::substep_halves<Model, ScalarStrang, Schedule>(
+      state, h, increments, parameters);
+};
+const auto trajectory = sim::solve_halves<Model>(
+    step, noise, parameters, initial_state, 50.0, 0.5, 1);
+```
+
+[Complete C++ example](examples/lotka_volterra/oscillations.cpp), including
+`ScalarStrang`, shared fine Brownian increments, both integrators and CSV output.
+Build and run `example_lv_oscillations` to generate trajectories; no plotting
+code is needed in the C++ program.
+
+## Posterior marginals versus simulations
+
+![LV marginal posteriors at successive simulation budgets](assets/lv_marginals_by_simulations.png)
+
+Saved Lotka–Volterra results from the paper: **tilted ABC–SMC (orange)** and
+**forward ABC–SMC (blue)**, five runs each. Black is the final forward reference;
+the dotted line marks the true parameter. Each panel reports the simulation
+budgets for tilted (T) and forward (F), in millions. Both methods use the same
+splitting scheme, 10,000 particles and 50 simulations per parameter. The budgets
+are reported separately where they differ; each curve uses the latest completed
+round within its budget. Horizontal ranges narrow across panels to show
+contraction. **No inference was rerun.**
+
+With the simulator, summary network and calibration loaded, the current C++ API
+supports both samplers:
+
+```cpp
+abc::ParamConfig prior;
+prior.parameter_template.resize(3);
+prior.parameter_template << 0.5, 0.0025, 0.3;
+prior.inferred_indices = {1}; // Infer theta2; keep theta1 and theta3 fixed.
+prior.prior = {{0.0005, 0.01}};
+
+// settings contains particle count, simulations per parameter and tolerance.
+const auto forward = abc::forward_abc_smc(
+    prior, calibration, settings, simulate, summarize);
+const auto tilted = abc::tilted_abc_smc(
+    prior, calibration, settings, simulate, summarize);
+```
+
+[Complete learned-summary C++ example](examples/abc_smc.cpp), including loading,
+simulation callbacks and saving particles. Its small settings illustrate the
+current API; the figure uses the archived paper experiment.
+[Figure sources](assets/README.md).
+
 ## Repository layout
 
 | Path | Contents |

@@ -76,3 +76,7 @@ posteriors are under `data/lv_example/learned_posterior/`. Change the directory 
 `plot_marginals.py` to plot this output. Keep priors and simulation settings matched
 between preparation and inference when editing them. Network training remains
 Python code; the C++ preparation program does not launch a Python subprocess.
+
+`oscillations.cpp` is a coupled comparison of EuM and Strang splitting, with a
+fine reference and CSV output. Build target: `example_lv_oscillations`. It uses
+Strang splitting both across coordinates and inside each Lamperti scalar step.
