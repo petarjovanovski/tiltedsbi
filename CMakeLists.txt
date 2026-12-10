@@ -60,6 +60,8 @@ if(USE_TORCH)
   casr_executable(example_abc_smc examples/abc_smc.cpp TORCH)
 endif()
 
+casr_executable(example_lv_oscillations examples/lotka_volterra/oscillations.cpp)
+
 casr_executable(example_lv_prior_predictive examples/lotka_volterra/prior_predictive.cpp)
 if(USE_TORCH)
   casr_executable(example_lv_learned_inference examples/lotka_volterra/learned_inference.cpp TORCH)
