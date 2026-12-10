@@ -27,11 +27,10 @@ ABC--SMC. The small examples and inference smoke checks run through CTest.
 | `include/abc/` | Bank ABC–SMC (`abc_smc.hpp`), summary whitening (`summary_whitening.hpp`), calibration I/O (`summary_io.hpp`), tilting-scale calibration (`tau_calibration.hpp`), Gaussian mixture kernels, TorchScript summary wrapper. |
 | `experiments/<model>/` | Command-line drivers: data preparation, calibration, inference, numerical comparisons. `*_common.hpp` holds each model's solvers shared by its drivers. |
 | `scripts/training/` | Summary-network training (shared by the learned-summary models). |
-| `scripts/plotting/` | Plotting scripts for the paper figures. |
-| `scripts/calibration/` | Initial-tolerance selection utility. |
-| `scripts/cluster/` | The Slurm scripts for the paper runs (see below). |
+| `experiments/plotting/` | Plotting scripts for the paper figures. |
+| `experiments/calibration/` | Initial-tolerance selection utility. |
+| `experiments/cluster/` | The Slurm scripts for the paper runs (see below). |
 | `tests/` | Unit tests for the bank likelihood, the tilting quantities, the NF-κB K<sub>n</sub> drift flow and the proposal sampler. |
-| `results/tilted_sbi/` | The numerical tables behind the tilted-SBI section (median errors per budget, forward first-passage budgets, terminal run statistics). |
 
 ## Lotka–Volterra: simulate, train, infer
 
@@ -102,9 +101,20 @@ under both standards). On Linux, add the PyTorch `lib/` directory to
 Drivers print their options with `--help`. Drivers that need libtorch stop
 with an explicit message when built without it.
 
+Examples and tests build by default. To also build the paper drivers:
+
+```bash
+cmake -S . -B build -DBUILD_EXPERIMENTS=ON
+cmake --build build -j 4
+```
+
+This option can be combined with `-DUSE_TORCH=ON`. The paper's cluster and
+plotting scripts live under `experiments/cluster/` and `experiments/plotting/`;
+Python summary-network training remains in `scripts/training/`.
+
 ## Main ABC headers
 
-All names below are in the `abc` namespace. See the [examples](examples/README.md) for usage and the [user guide](docs/user_guide.tex) for details.
+All names below are in the `abc` namespace. See the [examples](examples/README.md) for usage.
 
 | Header | Main types and functions |
 | --- | --- |
@@ -178,9 +188,6 @@ calibration output). The paper reports τ. The calibrated values are
 | Repressilator | 100 | 50 | 0.0216745 | 0.1472 |
 | NF-κB | 500 | 50 | 0.192634 | 0.4389 |
 
-The [release verification record](results/release_verification.md) describes
-the small Cosmos checks and the differences from the historical implementation.
-
 ## Versions
 
 The tag `paper` archives the initial release before the two numerical corrections
@@ -207,7 +214,7 @@ corrected code can produce different numerical results.
 
 ## Reproducing the paper
 
-The experiments ran on a Slurm cluster. `scripts/cluster/` holds the scripts,
+The experiments ran on a Slurm cluster. `experiments/cluster/` holds the scripts,
 updated to the command lines of this code. To use them elsewhere, change the `#SBATCH -A`/`-p` lines and the
 module setup in `casr_env.sh`. Each script documents its parameters at the top
 and accepts overrides through environment variables. The plotting scripts read
@@ -231,9 +238,7 @@ for every model, and `RUN_KIND=forward` with seeds 60–64 (LV), 53–57
 (repressilator) and 61–65 (NF-κB).
 
 The reference posteriors are the final populations of forward seeds 60 (LV),
-53 (repressilator) and 61 (NF-κB). `results/tilted_sbi/` holds the median
-errors, forward first-passage budgets and terminal statistics quoted in the text;
-the script that computed them from the run outputs is not included.
+53 (repressilator) and 61 (NF-κB).
 
 ### Inferential stability (Section 5.2)
 

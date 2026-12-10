@@ -65,17 +65,14 @@ foreach(model IN ITEMS lv rep nfkb)
   endif()
   foreach(task IN ITEMS trajectory inference)
     casr_executable(example_${model}_${task} examples/${example_folder}/${task}.cpp)
-    target_include_directories(example_${model}_${task} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/experiments)
   endforeach()
 endforeach()
-target_include_directories(example_integrators PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/experiments)
 target_compile_options(example_integrators PRIVATE -UNDEBUG)
 if(BUILD_TESTING)
   add_test(NAME example_integrators COMMAND example_integrators)
 endif()
 if(USE_TORCH)
   casr_executable(example_abc_smc examples/abc_smc.cpp TORCH)
-  target_include_directories(example_abc_smc PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/experiments)
 endif()
 
 casr_executable(example_lv_prior_predictive examples/lotka_volterra/prior_predictive.cpp)
@@ -83,6 +80,9 @@ if(USE_TORCH)
   casr_executable(example_lv_learned_inference examples/lotka_volterra/learned_inference.cpp TORCH)
 endif()
 
+# Paper drivers are optional; examples and tests build by default.
+option(BUILD_EXPERIMENTS "Build the paper experiment drivers" OFF)
+if(BUILD_EXPERIMENTS)
 # Lotka--Volterra
 casr_executable(lv_prepare_data          experiments/lotka_volterra/inference/lv_prepare_data.cpp)
 casr_executable(lv_fit_whitening    experiments/lotka_volterra/inference/lv_fit_whitening.cpp TORCH)
@@ -113,6 +113,8 @@ casr_executable(hh_compare                    experiments/hodgkin_huxley/hh_comp
 casr_executable(hh_prepare_summary_data       experiments/hodgkin_huxley/hh_prepare_summary_data.cpp)
 casr_executable(hh_fit_whitening experiments/hodgkin_huxley/hh_fit_whitening.cpp)
 casr_executable(hh_guided_abc_smc             experiments/hodgkin_huxley/hh_guided_abc_smc.cpp)
+
+endif()
 
 # Optional build-time symbolic analysis; numerical targets never link SymbolicC++.
 option(BUILD_SYMBOLIC_MODELS "Build SymbolicC++ CASR analysis and generated-model tests" OFF)

@@ -65,7 +65,7 @@ Whiten the summaries and calibrate the tilt using the preparation pipelines in
 [the main README](../README.md#reproducing-the-paper). Then build with Torch.
 
 ```bash
-cmake -S . -B build-torch -DUSE_TORCH=ON \
+cmake -S . -B build-torch -DBUILD_EXPERIMENTS=ON -DUSE_TORCH=ON \
   -DCMAKE_PREFIX_PATH="$(python3 -c 'import torch; print(torch.utils.cmake_prefix_path)')"
 cmake --build build-torch -j 4
 ```
