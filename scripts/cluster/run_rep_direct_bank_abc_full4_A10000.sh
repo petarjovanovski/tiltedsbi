@@ -34,15 +34,7 @@ ROUNDS="${ROUNDS:-20}"
 PARTICLES="${PARTICLES:-1000}"
 PROPOSAL_CAP_FACTOR="${PROPOSAL_CAP_FACTOR:-10000}"
 EPS_Q="${EPS_Q:-0.5}"
-EPS_Q_AFTER_SWITCH="${EPS_Q_AFTER_SWITCH:-}"
-EPS_Q_SWITCH_ACCEPTANCE="${EPS_Q_SWITCH_ACCEPTANCE:-}"
-EPS_Q_SWITCH_MIN_ROUND="${EPS_Q_SWITCH_MIN_ROUND:-}"
-INITIAL_PARTICLES_CSV="${INITIAL_PARTICLES_CSV:-}"
 INITIAL_EPSILON="${INITIAL_EPSILON:-}"
-INITIAL_PRIOR_MIX="${INITIAL_PRIOR_MIX:-0.05}"
-INITIAL_PROPOSAL_MAX_CENTERS="${INITIAL_PROPOSAL_MAX_CENTERS:-2000}"
-INITIAL_BOX_LO="${INITIAL_BOX_LO:-}"
-INITIAL_BOX_HI="${INITIAL_BOX_HI:-}"
 DATA_DIR="${DATA_DIR:-data/repressilator_inference_stability/repressilator_full4_k20_x0_40_20_60_T100_obs2_sigma0_gold${METHOD_DATA}Aref${A_REF}Aprior${A_PRIOR}_N${N_PRIOR}}"
 BUILD_DIR="${BUILD_DIR:-build_torch}"
 
@@ -62,46 +54,6 @@ fi
 mkdir -p "$OUT_DIR"
 
 INITIAL_ARGS=()
-if [[ -n "$EPS_Q_AFTER_SWITCH" || -n "$EPS_Q_SWITCH_ACCEPTANCE" ||
-      -n "$EPS_Q_SWITCH_MIN_ROUND" ]]; then
-  [[ -n "$EPS_Q_AFTER_SWITCH" && -n "$EPS_Q_SWITCH_ACCEPTANCE" &&
-     -n "$EPS_Q_SWITCH_MIN_ROUND" ]] || {
-    echo "All adaptive epsilon-quantile settings must be provided together" >&2
-    exit 1
-  }
-  INITIAL_ARGS+=(
-    --eps_quantile_after_switch "$EPS_Q_AFTER_SWITCH"
-    --eps_quantile_switch_acceptance "$EPS_Q_SWITCH_ACCEPTANCE"
-    --eps_quantile_switch_min_round "$EPS_Q_SWITCH_MIN_ROUND"
-  )
-fi
-if [[ -n "$INITIAL_PARTICLES_CSV" ]]; then
-  [[ -f "$INITIAL_PARTICLES_CSV" ]] || {
-    echo "Missing initial particle cloud: $INITIAL_PARTICLES_CSV" >&2
-    exit 1
-  }
-  [[ -n "$INITIAL_EPSILON" ]] || {
-    echo "INITIAL_EPSILON is required with an initial particle cloud" >&2
-    exit 1
-  }
-  INITIAL_ARGS+=(
-    --initial_particles_csv "$INITIAL_PARTICLES_CSV"
-    --initial_epsilon "$INITIAL_EPSILON"
-    --initial_proposal_prior_mix "$INITIAL_PRIOR_MIX"
-    --initial_proposal_max_centers "$INITIAL_PROPOSAL_MAX_CENTERS"
-  )
-fi
-if [[ -n "$INITIAL_BOX_LO" || -n "$INITIAL_BOX_HI" ]]; then
-  [[ -z "$INITIAL_PARTICLES_CSV" ]] || {
-    echo "Choose either initial particles or an initial box" >&2
-    exit 1
-  }
-  [[ -n "$INITIAL_BOX_LO" && -n "$INITIAL_BOX_HI" ]] || {
-    echo "INITIAL_BOX_LO and INITIAL_BOX_HI must be set together" >&2
-    exit 1
-  }
-  INITIAL_ARGS+=(--initial_box_lo "$INITIAL_BOX_LO" --initial_box_hi "$INITIAL_BOX_HI")
-fi
 
 "./${BUILD_DIR}/repressilator_abc_experiment" \
   --method           "${METHOD_INFER}" \
@@ -149,10 +101,4 @@ echo "A_infer=${A_INFER}"
 echo "bank_P=${BANK_P}"
 echo "proposal_cap_factor=${PROPOSAL_CAP_FACTOR}"
 echo "eps_quantile=${EPS_Q}"
-echo "eps_quantile_after_switch=${EPS_Q_AFTER_SWITCH}"
-echo "eps_quantile_switch_acceptance=${EPS_Q_SWITCH_ACCEPTANCE}"
-echo "eps_quantile_switch_min_round=${EPS_Q_SWITCH_MIN_ROUND}"
-echo "initial_particles_csv=${INITIAL_PARTICLES_CSV}"
 echo "initial_epsilon=${INITIAL_EPSILON}"
-echo "initial_box_lo=${INITIAL_BOX_LO}"
-echo "initial_box_hi=${INITIAL_BOX_HI}"

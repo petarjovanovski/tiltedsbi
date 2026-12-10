@@ -11,119 +11,134 @@
 namespace sim {
 
 struct HHPath {
-  std::vector<double> t;    // size L
-  std::vector<double> traj; // size 4 * L, component-major
+  std::vector<double> times; // size number_of_timepoints
+  // size 4 * number_of_timepoints, component-major
+  std::vector<double> trajectory;
 };
 
-inline std::vector<double> hh_time_grid(double total_time, double h,
-                                        double tol = 1e-12) {
+inline std::vector<double> hh_time_grid(double total_time, double step_size,
+                                        double time_tolerance = 1e-12) {
   if (!(total_time > 0.0)) {
     throw std::runtime_error("hh_time_grid: total_time must be > 0");
   }
-  if (!(h > 0.0)) {
-    throw std::runtime_error("hh_time_grid: h must be > 0");
+  if (!(step_size > 0.0)) {
+    throw std::runtime_error("hh_time_grid: step_size must be > 0");
   }
 
-  const int n_full = static_cast<int>(std::floor((total_time + tol) / h));
-  std::vector<double> t;
-  t.reserve(static_cast<std::size_t>(n_full + 2));
-  t.push_back(0.0);
+  const int number_of_full_steps =
+      static_cast<int>(std::floor((total_time + time_tolerance) / step_size));
+  std::vector<double> times;
+  times.reserve(static_cast<std::size_t>(number_of_full_steps + 2));
+  times.push_back(0.0);
 
-  for (int k = 1; k <= n_full; ++k) {
-    const double tk = static_cast<double>(k) * h;
-    if (tk <= total_time + tol) {
-      t.push_back((tk > total_time) ? total_time : tk);
+  for (int step_index = 1; step_index <= number_of_full_steps; ++step_index) {
+    const double time = static_cast<double>(step_index) * step_size;
+    if (time <= total_time + time_tolerance) {
+      times.push_back((time > total_time) ? total_time : time);
     }
   }
 
-  if (total_time - t.back() > tol) {
-    t.push_back(total_time);
+  if (total_time - times.back() > time_tolerance) {
+    times.push_back(total_time);
   } else {
-    t.back() = total_time;
+    times.back() = total_time;
   }
 
-  return t;
+  return times;
 }
 
-template <typename StepFn>
-inline HHPath
-simulate_hh_path_on_grid(StepFn step_fn, const double *theta,
-                         const std::array<double, HodgkinHuxley::dim> &x0,
-                         const std::vector<double> &t_grid,
-                         std::uint64_t seed) {
+template <typename StepFunction>
+inline HHPath simulate_hh_path_on_grid(
+    StepFunction step, const double *parameters,
+    const std::array<double, HodgkinHuxley::dim> &initial_state,
+    const std::vector<double> &time_grid, std::uint64_t seed) {
   using HH = HodgkinHuxley;
-  if (t_grid.size() < 2) {
+  if (time_grid.size() < 2) {
     throw std::runtime_error("simulate_hh_path_on_grid: need at least 2 times");
   }
 
-  const std::size_t L = t_grid.size();
-  HHPath out;
-  out.t = t_grid;
-  out.traj.assign(HH::dim * L, 0.0);
+  const std::size_t number_of_timepoints = time_grid.size();
+  HHPath path;
+  path.times = time_grid;
+  path.trajectory.assign(HH::dim * number_of_timepoints, 0.0);
 
-  double x[HH::dim];
-  for (int d = 0; d < HH::dim; ++d) {
-    x[d] = x0[d];
-    out.traj[static_cast<std::size_t>(d) * L + 0] = x[d];
+  double state[HH::dim];
+  for (int coordinate = 0; coordinate < HH::dim; ++coordinate) {
+    state[coordinate] = initial_state[coordinate];
+    path.trajectory[static_cast<std::size_t>(coordinate) *
+                        number_of_timepoints +
+                    0] = state[coordinate];
   }
 
-  sim::OnlineNoise noise(HH::n_reactions, seed);
-  double dW[HH::n_reactions];
-  for (std::size_t i = 0; i + 1 < L; ++i) {
-    const double dt = out.t[i + 1] - out.t[i];
-    if (!(dt > 0.0)) {
+  sim::BrownianNoise noise(HH::n_reactions, seed);
+  double brownian_increments[HH::n_reactions];
+  for (std::size_t time_index = 0; time_index + 1 < number_of_timepoints;
+       ++time_index) {
+    const double step_size =
+        path.times[time_index + 1] - path.times[time_index];
+    if (!(step_size > 0.0)) {
       throw std::runtime_error(
           "simulate_hh_path_on_grid: non-increasing time grid");
     }
-    noise.set_h(dt);
-    noise.next_full(dW);
-    step_fn(x, dt, dW, theta);
-    for (int d = 0; d < HH::dim; ++d) {
-      out.traj[static_cast<std::size_t>(d) * L + (i + 1)] = x[d];
+    noise.set_step_size(step_size);
+    noise.next_full(brownian_increments);
+    step(state, step_size, brownian_increments, parameters);
+    for (int coordinate = 0; coordinate < HH::dim; ++coordinate) {
+      path.trajectory[static_cast<std::size_t>(coordinate) *
+                          number_of_timepoints +
+                      (time_index + 1)] = state[coordinate];
     }
   }
 
-  return out;
+  return path;
 }
 
 inline HHPath
-simulate_hh_em_path(const double *theta,
-                    const std::array<double, HodgkinHuxley::dim> &x0,
-                    double total_time, double h, std::uint64_t seed) {
-  const auto grid = hh_time_grid(total_time, h);
-  return simulate_hh_path_on_grid(HodgkinHuxley::em_step, theta, x0, grid,
-                                  seed);
+simulate_hh_em_path(const double *parameters,
+                    const std::array<double, HodgkinHuxley::dim> &initial_state,
+                    double total_time, double step_size, std::uint64_t seed) {
+  const auto time_grid = hh_time_grid(total_time, step_size);
+  return simulate_hh_path_on_grid(HodgkinHuxley::em_step, parameters,
+                                  initial_state, time_grid, seed);
 }
 
 inline HHPath
-simulate_hh_ls_path(const double *theta,
-                    const std::array<double, HodgkinHuxley::dim> &x0,
-                    double total_time, double h, std::uint64_t seed) {
-  const auto grid = hh_time_grid(total_time, h);
-  auto ls_step = [](double *x, double dt, const double *dW, const double *th) {
-    HodgkinHuxley::casr_strang_step(x, dt, dW, th);
+simulate_hh_ls_path(const double *parameters,
+                    const std::array<double, HodgkinHuxley::dim> &initial_state,
+                    double total_time, double step_size, std::uint64_t seed) {
+  const auto time_grid = hh_time_grid(total_time, step_size);
+  auto strang_step = [](double *state, double step_size,
+                        const double *brownian_increments,
+                        const double *parameters) {
+    HodgkinHuxley::casr_strang_step(state, step_size, brownian_increments,
+                                    parameters);
   };
-  return simulate_hh_path_on_grid(ls_step, theta, x0, grid, seed);
+  return simulate_hh_path_on_grid(strang_step, parameters, initial_state,
+                                  time_grid, seed);
 }
 
 inline HHPath
-simulate_hh_lt_path(const double *theta,
-                    const std::array<double, HodgkinHuxley::dim> &x0,
-                    double total_time, double h, std::uint64_t seed) {
-  const auto grid = hh_time_grid(total_time, h);
-  auto lt_step = [](double *x, double dt, const double *dW, const double *th) {
-    HodgkinHuxley::casr_lt_step(x, dt, dW, th);
+simulate_hh_lt_path(const double *parameters,
+                    const std::array<double, HodgkinHuxley::dim> &initial_state,
+                    double total_time, double step_size, std::uint64_t seed) {
+  const auto time_grid = hh_time_grid(total_time, step_size);
+  auto lie_trotter_step = [](double *state, double step_size,
+                             const double *brownian_increments,
+                             const double *parameters) {
+    HodgkinHuxley::casr_lt_step(state, step_size, brownian_increments,
+                                parameters);
   };
-  return simulate_hh_path_on_grid(lt_step, theta, x0, grid, seed);
+  return simulate_hh_path_on_grid(lie_trotter_step, parameters, initial_state,
+                                  time_grid, seed);
 }
 
-inline HHPath
-simulate_hh_milstein_path(const double *theta,
-                          const std::array<double, HodgkinHuxley::dim> &x0,
-                          double total_time, double h, std::uint64_t seed) {
-  const auto grid = hh_time_grid(total_time, h);
-  return simulate_hh_path_on_grid(HodgkinHuxley::milstein_step, theta, x0, grid,
-                                  seed);
+inline HHPath simulate_hh_milstein_path(
+    const double *parameters,
+    const std::array<double, HodgkinHuxley::dim> &initial_state,
+    double total_time, double step_size, std::uint64_t seed) {
+  const auto time_grid = hh_time_grid(total_time, step_size);
+  return simulate_hh_path_on_grid(HodgkinHuxley::milstein_step, parameters,
+                                  initial_state, time_grid, seed);
 }
 
 } // namespace sim

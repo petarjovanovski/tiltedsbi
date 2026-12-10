@@ -4,27 +4,33 @@
 namespace sim {
 
 // Boundary-aware Lamperti ODE->SDE step for one component.
-template <typename BC> struct OdeSde {
-  static double step(double x, double h, double dB, double gamma, double delta,
-                     double a, double b) {
-    return step_ode_sde<BC>(x, h, dB, gamma, delta, a, b);
+template <typename BoundaryPolicy> struct OdeSde {
+  static double step(double state, double step_size, double scalar_increment,
+                     double gamma, double delta, double a, double b) {
+    return step_ode_sde<BoundaryPolicy>(state, step_size, scalar_increment,
+                                        gamma, delta, a, b);
   }
 
-  static double apply_bc(double x) { return BC::apply_x(x); }
 };
 
-// stepper for the CASR SDE
+// One step for one component of the system.
 template <typename Model, typename Stepper>
-inline void step_component(int i, double *x, double h, const double *dW,
-                           const double *theta) {
+inline void step_component(int component, double *state, double step_size,
+                           const double *brownian_increments,
+                           const double *parameters) {
+
+  // Compute CASR parameters and aggregate noise.
   double alpha, beta, gamma, delta;
-  Model::component_params(i, x, theta, alpha, beta, gamma, delta);
+  Model::component_params(component, state, parameters, alpha, beta, gamma,
+                          delta);
+  const double scalar_increment =
+      Model::aggregate_dB(component, state, parameters, brownian_increments);
 
-  const double dB = Model::aggregate_dB(i, x, theta, dW);
-
+  // Lamperti transform and perform one step (for example ODE and then SDE).
   double a, b;
   casr_to_lamperti(alpha, beta, gamma, delta, a, b);
-  x[i] = Stepper::step(x[i], h, dB, gamma, delta, a, b);
+  state[component] = Stepper::step(state[component], step_size,
+                                   scalar_increment, gamma, delta, a, b);
 }
 
 // splitting blocks
@@ -43,57 +49,60 @@ template <int... COMPS> using FullBlock = Block<2, COMPS...>;
 namespace detail {
 
 template <typename Model, typename Stepper, typename BlockT>
-inline void execute_block(double *x, double h, const double *theta,
-                          const double *dW_a, const double *dW_b) {
-  constexpr int R = Model::n_reactions;
-  constexpr int nh = BlockT::n_halves;
+inline void execute_block(double *state, double step_size,
+                          const double *parameters,
+                          const double *first_half_increments,
+                          const double *second_half_increments) {
+  constexpr int number_of_noise_channels = Model::n_reactions;
+  constexpr int number_of_half_steps = BlockT::n_halves;
 
-  double dW_block[R];
-  if constexpr (nh == 1) {
-    for (int j = 0; j < R; ++j)
-      dW_block[j] = dW_a[j];
-  } else if constexpr (nh == 2) {
-    for (int j = 0; j < R; ++j)
-      dW_block[j] = dW_a[j] + dW_b[j];
+  double block_increments[number_of_noise_channels];
+  if constexpr (number_of_half_steps == 1) {
+    for (int channel = 0; channel < number_of_noise_channels; ++channel)
+      block_increments[channel] = first_half_increments[channel];
+  } else if constexpr (number_of_half_steps == 2) {
+    for (int channel = 0; channel < number_of_noise_channels; ++channel)
+      block_increments[channel] =
+          first_half_increments[channel] + second_half_increments[channel];
   }
 
-  const double h_block = (nh == 1) ? 0.5 * h : h;
+  const double block_step_size =
+      (number_of_half_steps == 1) ? 0.5 * step_size : step_size;
 
-  for (int c = 0; c < BlockT::n_components; ++c) {
-    step_component<Model, Stepper>(BlockT::components[c], x, h_block, dW_block,
-                                   theta);
+  for (int component_index = 0; component_index < BlockT::n_components;
+       ++component_index) {
+    step_component<Model, Stepper>(BlockT::components[component_index], state,
+                                   block_step_size, block_increments,
+                                   parameters);
   }
 }
 
 template <typename... Blocks> struct BlockList {};
 
-// Base case
-template <typename Model, typename Stepper>
-inline void execute_schedule(double *, double, const double *, const double *,
-                             const double *, int, BlockList<>) {}
-
-// Recursive case
-template <typename Model, typename Stepper, typename Block0,
-          typename... RestBlocks>
-inline void execute_schedule(double *x, double h, const double *theta,
-                             const double *dW_a, const double *dW_b,
-                             int half_cursor,
-                             BlockList<Block0, RestBlocks...>) {
-  constexpr int nh = Block0::n_halves;
-
-  if constexpr (nh == 2) {
-    execute_block<Model, Stepper, Block0>(x, h, theta, dW_a, dW_b);
-    execute_schedule<Model, Stepper>(x, h, theta, dW_a, dW_b, half_cursor,
-                                     BlockList<RestBlocks...>{});
-  } else {
-    if (half_cursor == 0) {
-      execute_block<Model, Stepper, Block0>(x, h, theta, dW_a, nullptr);
+// Execute all blocks in their declared order; an empty list does nothing.
+template <typename Model, typename Stepper, typename... Blocks>
+inline void execute_schedule(double *state, double step_size,
+                             const double *parameters,
+                             const double *first_half_increments,
+                             const double *second_half_increments,
+                             int half_block_index, BlockList<Blocks...>) {
+  auto execute_next_block = [&](auto block) {
+    using BlockType = decltype(block);
+    if constexpr (BlockType::n_halves == 2) {
+      // Full step: combine both Brownian half-increments.
+      execute_block<Model, Stepper, BlockType>(state, step_size, parameters,
+                                               first_half_increments,
+                                               second_half_increments);
     } else {
-      execute_block<Model, Stepper, Block0>(x, h, theta, dW_b, nullptr);
+      // Half step: select the corresponding Brownian half-increment.
+      const double *increments = half_block_index == 0 ? first_half_increments
+                                                       : second_half_increments;
+      execute_block<Model, Stepper, BlockType>(state, step_size, parameters,
+                                               increments, nullptr);
+      ++half_block_index;
     }
-    execute_schedule<Model, Stepper>(x, h, theta, dW_a, dW_b, half_cursor + 1,
-                                     BlockList<RestBlocks...>{});
-  }
+  };
+  (execute_next_block(Blocks{}), ...);
 }
 
 } // namespace detail
@@ -105,23 +114,28 @@ template <typename... Blocks> struct Schedule {
 
 // schedules needing half increments (strang splitting)
 template <typename Model, typename Stepper, typename Sched>
-inline void substep_halves(double *x, double h, const double *inc,
-                           const double *theta) {
-  constexpr int R = Model::n_reactions;
-  const double *dW_a = inc;
-  const double *dW_b = inc + R;
-  detail::execute_schedule<Model, Stepper>(x, h, theta, dW_a, dW_b, 0,
-                                           typename Sched::blocks{});
+inline void substep_halves(double *state, double step_size,
+                           const double *half_increments,
+                           const double *parameters) {
+  constexpr int number_of_noise_channels = Model::n_reactions;
+  const double *first_half_increments = half_increments;
+  const double *second_half_increments =
+      half_increments + number_of_noise_channels;
+  detail::execute_schedule<Model, Stepper>(
+      state, step_size, parameters, first_half_increments,
+      second_half_increments, 0, typename Sched::blocks{});
 }
 
 // schedules needing full increments (lie-trotter)
 template <typename Model, typename Stepper, typename Sched>
-inline void substep_full(double *x, double h, const double *dW,
-                         const double *theta) {
-  constexpr int R = Model::n_reactions;
-  double zeros[R] = {};
-  detail::execute_schedule<Model, Stepper>(x, h, theta, dW, zeros, 0,
-                                           typename Sched::blocks{});
+inline void substep_full(double *state, double step_size,
+                         const double *brownian_increments,
+                         const double *parameters) {
+  constexpr int number_of_noise_channels = Model::n_reactions;
+  double zero_increments[number_of_noise_channels] = {};
+  detail::execute_schedule<Model, Stepper>(state, step_size, parameters,
+                                           brownian_increments, zero_increments,
+                                           0, typename Sched::blocks{});
 }
 
 } // namespace sim

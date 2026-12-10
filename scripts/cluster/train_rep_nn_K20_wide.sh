@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-PROJECT=$HOME/CASRProject
+PROJECT="${PROJECT:-${SLURM_SUBMIT_DIR:-$HOME/CASRProject}}"
 mkdir -p "$PROJECT/logs"
 
 module --force purge
@@ -19,7 +19,7 @@ unset PYTHONPATH PYTHONHOME
 export PYTHONNOUSERSITE=1
 
 source "$HOME/venvs/tiltedsbi/bin/activate"
-cd "$HOME"
+cd "$PROJECT"
 
 python -c "import torch; print(torch.__version__); print(torch.cuda.is_available())"
 
@@ -28,7 +28,7 @@ X_BIN="${DATA_DIR}/prior_x_N1000000_D3_T51.bin"
 THETA_BIN="${DATA_DIR}/prior_theta_N1000000_P3.bin"
 OUT_DIR="${DATA_DIR}/lightning"
 
-python "$PROJECT/scripts/train_nfkb_lightning.py" \
+python "$PROJECT/scripts/training/train_nfkb_lightning.py" \
   --x-bin        "$X_BIN" \
   --theta-bin    "$THETA_BIN" \
   --out-dir      "$OUT_DIR" \

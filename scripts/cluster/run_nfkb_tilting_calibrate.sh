@@ -39,10 +39,10 @@ mkdir -p "$BUILD_DIR"
     -DCMAKE_PREFIX_PATH="$TORCH_CMAKE"
 )
 cmake --build "$BUILD_DIR" \
-  --target nfkb_calibrate_gaussian nfkb_calibrate_tau nfkb_guided_abc_smc \
+  --target nfkb_fit_whitening nfkb_calibrate_tau nfkb_guided_abc_smc \
   -- -j"$BUILD_THREADS"
 
-"./${BUILD_DIR}/nfkb_calibrate_gaussian" \
+"./${BUILD_DIR}/nfkb_fit_whitening" \
   --data-dir "$DATA_DIR" \
   --out-dir "$GAUSSIAN_DIR" \
   --h-quantile 0.5 \

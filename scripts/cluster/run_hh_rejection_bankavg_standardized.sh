@@ -25,18 +25,9 @@ PARTICLES="${PARTICLES:-10000}"
 ROUNDS="${ROUNDS:-40}"
 BANK_P="${BANK_P:-50}"
 THREADS="${THREADS:-${SLURM_CPUS_PER_TASK:-48}}"
-EVAL_BATCH="${EVAL_BATCH:-250}"
 PROPOSAL_CAP_FACTOR="${PROPOSAL_CAP_FACTOR:-100}"
 MIN_ACCEPTANCE="${MIN_ACCEPTANCE:-0.015}"
 INITIAL_TOLERANCE="${INITIAL_TOLERANCE:-}"
-INITIAL_GNA_LO="${INITIAL_GNA_LO:-}"
-INITIAL_GNA_HI="${INITIAL_GNA_HI:-}"
-INITIAL_GK_LO="${INITIAL_GK_LO:-}"
-INITIAL_GK_HI="${INITIAL_GK_HI:-}"
-INITIAL_PRIOR_MIX="${INITIAL_PRIOR_MIX:-0.05}"
-INITIAL_PARTICLES_CSV="${INITIAL_PARTICLES_CSV:-}"
-INITIAL_PARTICLES_DIR="${INITIAL_PARTICLES_DIR:-}"
-INITIAL_PROPOSAL_MAX_CENTERS="${INITIAL_PROPOSAL_MAX_CENTERS:-2000}"
 
 H_TAG="${H//./p}"
 PILOT_DIR="${PILOT_DIR:-${DATA_ROOT}/calibration/${SOLVER}_h${H_TAG}_N${N_PRIOR}}"
@@ -53,38 +44,6 @@ OUT_DIR="${OUT_DIR:-${DATA_ROOT}/inference/${SOLVER}_h${H_TAG}_P${BANK_P}_M${PAR
 }
 
 INITIAL_ARGS=()
-if [[ -z "$INITIAL_PARTICLES_CSV" && -n "$INITIAL_PARTICLES_DIR" ]]; then
-  INITIAL_PARTICLES_CSV="$(find "$INITIAL_PARTICLES_DIR" -type f -path '*/round_*/particles.csv' | sort -V | tail -1)"
-fi
-if [[ -z "$INITIAL_TOLERANCE" && -n "$INITIAL_PARTICLES_DIR" &&
-      -f "$INITIAL_PARTICLES_DIR/round_summary.csv" ]]; then
-  INITIAL_TOLERANCE="$(tail -1 "$INITIAL_PARTICLES_DIR/round_summary.csv" | cut -d, -f4)"
-fi
-if [[ -n "$INITIAL_PARTICLES_CSV" ]]; then
-  [[ -f "$INITIAL_PARTICLES_CSV" ]] || {
-    echo "Missing initial particle cloud: $INITIAL_PARTICLES_CSV" >&2
-    exit 1
-  }
-  INITIAL_ARGS+=(
-    --initial-particles-csv "$INITIAL_PARTICLES_CSV"
-    --initial-proposal-prior-mix "$INITIAL_PRIOR_MIX"
-    --initial-proposal-max-centers "$INITIAL_PROPOSAL_MAX_CENTERS"
-  )
-elif [[ -n "$INITIAL_GNA_LO" || -n "$INITIAL_GNA_HI" ||
-      -n "$INITIAL_GK_LO" || -n "$INITIAL_GK_HI" ]]; then
-  [[ -n "$INITIAL_GNA_LO" && -n "$INITIAL_GNA_HI" &&
-     -n "$INITIAL_GK_LO" && -n "$INITIAL_GK_HI" ]] || {
-    echo "All informed initial-proposal bounds must be set" >&2
-    exit 1
-  }
-  INITIAL_ARGS+=(
-    --initial-proposal-gNa-lo "$INITIAL_GNA_LO"
-    --initial-proposal-gNa-hi "$INITIAL_GNA_HI"
-    --initial-proposal-gK-lo "$INITIAL_GK_LO"
-    --initial-proposal-gK-hi "$INITIAL_GK_HI"
-    --initial-proposal-prior-mix "$INITIAL_PRIOR_MIX"
-  )
-fi
 if [[ -n "$INITIAL_TOLERANCE" ]]; then
   INITIAL_ARGS+=(--initial-tolerance "$INITIAL_TOLERANCE")
 fi
@@ -99,13 +58,12 @@ VECLIB_MAXIMUM_THREADS=1 \
   --proposal-cap-factor "$PROPOSAL_CAP_FACTOR" \
   --min-acceptance "$MIN_ACCEPTANCE" \
   "${INITIAL_ARGS[@]}" \
-  --seed "$SEED" --threads "$THREADS" --eval-batch "$EVAL_BATCH" \
+  --seed "$SEED" --threads "$THREADS" \
   --out-dir "$OUT_DIR"
 
 echo "out_dir=${OUT_DIR}"
 echo "solver=${SOLVER} numerical_h=${H}"
 echo "round_limit=${ROUNDS} bank_size=${BANK_P}"
 echo "proposal_cap_factor=${PROPOSAL_CAP_FACTOR} min_acceptance=${MIN_ACCEPTANCE}"
-echo "initial_particles_csv=${INITIAL_PARTICLES_CSV}"
 echo "initial_tolerance=${INITIAL_TOLERANCE}"
 echo "likelihood_estimator=indicator_bank_average"

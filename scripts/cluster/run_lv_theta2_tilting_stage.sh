@@ -7,14 +7,14 @@ mkdir -p logs
 
 STAGE="${STAGE:?Set STAGE to prepare, train, calibrate, or scan}"
 
-DATA_DIR="${DATA_DIR:-data/lv_tilting_experiment_main}"
+DATA_DIR="${DATA_DIR:-data/lv_tilting_experiment_main_sigma10}"
 METHOD="${METHOD:-stranglt}"
 T="${T:-50}"
 OBS_DT="${OBS_DT:-1}"
 A_REF="${A_REF:-10}"
 A_PRIOR="${A_PRIOR:-10}"
 A_BANK="${A_BANK:-10}"
-SIGMA_OBS="${SIGMA_OBS:-0}"
+SIGMA_OBS="${SIGMA_OBS:-10}"
 N_PRIOR="${N_PRIOR:-300000}"
 TIMEPOINTS="${TIMEPOINTS:-51}"
 DATA_SEED="${DATA_SEED:-38}"
@@ -28,7 +28,7 @@ X0_PREY="${X0_PREY:-100}"
 X0_PREDATOR="${X0_PREDATOR:-100}"
 
 BANK_P="${BANK_P:-50}"
-ELITE_COUNT="${ELITE_COUNT:-300}"
+ELITE_COUNT="${ELITE_COUNT:-500}"
 RHO_GOOD="${RHO_GOOD:-0.5}"
 CALIBRATION_SEED="${CALIBRATION_SEED:-4201}"
 SCAN_N="${SCAN_N:-50000}"
@@ -79,7 +79,7 @@ case "$STAGE" in
     X_BIN="${DATA_DIR}/prior_x_N${N_PRIOR}_D2_T${TIMEPOINTS}.bin"
     THETA_BIN="${DATA_DIR}/prior_theta_N${N_PRIOR}_P1.bin"
     NN_DIR="${DATA_DIR}/lightning"
-    python "$PROJECT/scripts/train_nfkb_lightning.py" \
+    python "$PROJECT/scripts/training/train_nfkb_lightning.py" \
       --x-bin "$X_BIN" \
       --theta-bin "$THETA_BIN" \
       --out-dir "$NN_DIR" \
@@ -119,16 +119,16 @@ case "$STAGE" in
       -DUSE_TORCH=ON \
       -DCMAKE_PREFIX_PATH="$TORCH_CMAKE"
     cmake --build "$BUILD_TORCH_DIR" \
-      --target lv_calibrate_gaussian lv_calibrate_tau_cached lv_guided_abc_smc \
+      --target lv_fit_whitening lv_calibrate_tau lv_guided_abc_smc \
       -- -j"${BUILD_THREADS}"
 
     if [[ "$STAGE" == "calibrate" ]]; then
-      "./${BUILD_TORCH_DIR}/lv_calibrate_gaussian" \
+      "./${BUILD_TORCH_DIR}/lv_fit_whitening" \
         --data-dir "$DATA_DIR" \
         --out-dir "$GAUSSIAN_DIR" \
         --bank-n "$ELITE_COUNT"
 
-      "./${BUILD_TORCH_DIR}/lv_calibrate_tau_cached" \
+      "./${BUILD_TORCH_DIR}/lv_calibrate_tau" \
         --data-dir "$DATA_DIR" \
         --calibration "$GAUSSIAN_DIR" \
         --prior-csv "${GAUSSIAN_DIR}/prior_diagnostics.csv" \
@@ -163,7 +163,7 @@ with open(path, "w", newline="") as handle:
         writer.writerow([rng.uniform(float(lo), float(hi))])
 PY
       TAU_INTERNAL="$(cat "${TAU_DIR}/tau_selected.txt")"
-      "./${BUILD_TORCH_DIR}/lv_calibrate_tau_cached" \
+      "./${BUILD_TORCH_DIR}/lv_calibrate_tau" \
         --data-dir "$DATA_DIR" \
         --calibration "$GAUSSIAN_DIR" \
         --prior-csv "${GAUSSIAN_DIR}/prior_diagnostics.csv" \

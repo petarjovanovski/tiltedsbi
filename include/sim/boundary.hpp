@@ -6,29 +6,34 @@
 namespace sim {
 
 // project to [0, +inf).
-struct Project0 {
-  static constexpr bool kAbsorbing = false;
-  static constexpr bool kKillOnZMin = false;
+struct ProjectNonnegative {
+  static constexpr bool absorbing_at_zero = false;
+  static constexpr bool absorb_at_transformed_boundary = false;
 
-  static inline double apply_x(double x) { return std::max(0.0, x); }
-  static inline bool hit_z(double, double) { return false; }
+  static inline double apply(double x) { return std::max(0.0, x); }
+  static inline bool reached_transformed_boundary(double, double) {
+    return false;
+  }
 };
 
 // Absorb at 0 for half-line models.
-struct Absorb0 {
-  static constexpr bool kAbsorbing = true;
-  static constexpr bool kKillOnZMin = true;
+struct AbsorbAtZero {
+  static constexpr bool absorbing_at_zero = true;
+  static constexpr bool absorb_at_transformed_boundary = true;
 
-  static inline double apply_x(double x) { return (x <= 0.0) ? 0.0 : x; }
-  static inline bool hit_z(double z, double z_min) { return !(z > z_min); }
+  static inline double apply(double x) { return (x <= 0.0) ? 0.0 : x; }
+  static inline bool reached_transformed_boundary(double z,
+                                                  double transformed_boundary) {
+    return !(z > transformed_boundary);
+  }
 };
 
 // Fast reflection on [0,1] with rare fmod fallback for large overshoots.
-struct Reflect01Fast {
-  static constexpr bool kAbsorbing = false;
-  static constexpr bool kKillOnZMin = false;
+struct ReflectUnitInterval {
+  static constexpr bool absorbing_at_zero = false;
+  static constexpr bool absorb_at_transformed_boundary = false;
 
-  static inline double reflect01(double x) {
+  static inline double reflect(double x) {
     if (x < 0.0) {
       x = -x;
     }
@@ -48,8 +53,10 @@ struct Reflect01Fast {
     return x;
   }
 
-  static inline double apply_x(double x) { return reflect01(x); }
-  static inline bool hit_z(double, double) { return false; }
+  static inline double apply(double x) { return reflect(x); }
+  static inline bool reached_transformed_boundary(double, double) {
+    return false;
+  }
 };
 
 } // namespace sim

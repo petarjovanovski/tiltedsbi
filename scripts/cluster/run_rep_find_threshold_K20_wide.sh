@@ -9,7 +9,8 @@
 #SBATCH -e logs/rep_thresh_K20_wide_%j.err
 
 set -euo pipefail
-cd ~/CASRProject
+PROJECT="${PROJECT:-${SLURM_SUBMIT_DIR:-$HOME/CASRProject}}"
+cd "$PROJECT"
 mkdir -p logs
 
 module load SoftwareTree/Milan
@@ -18,7 +19,7 @@ module load bioconda/bio-suite-py3.12-torch
 
 DATA_DIR="data/rep_partial_K20_A10_T10_N1M_wide"
 
-python scripts/find_initial_threshold.py \
+python scripts/calibration/find_initial_threshold.py \
   --data-dir  "${DATA_DIR}" \
   --obs-dim   3 \
   --quantile  0.5 \

@@ -34,7 +34,7 @@ X_BIN="${X_BIN:-${DATA_DIR}/prior_x_N${N_PRIOR}_D6_T${TIMEPOINTS}.bin}"
 THETA_BIN="${THETA_BIN:-${DATA_DIR}/prior_theta_N${N_PRIOR}_P4.bin}"
 OUT_DIR="${OUT_DIR:-${DATA_DIR}/lightning}"
 
-python "$PROJECT/scripts/train_nfkb_lightning.py" \
+python "$PROJECT/scripts/training/train_nfkb_lightning.py" \
   --x-bin             "$X_BIN" \
   --theta-bin         "$THETA_BIN" \
   --out-dir           "$OUT_DIR" \
