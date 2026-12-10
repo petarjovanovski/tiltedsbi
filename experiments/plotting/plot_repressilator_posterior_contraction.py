@@ -20,9 +20,7 @@ import repressilator_plot_helpers as hpd
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ROOT / "data/repressilator_tilting_experiment_main"
 FORWARD_BASE = ROOT / "data/rep_partial_K20_A10_T10_N1M_wide"
-OUT = BASE / "figures/latest_parameter_guidance_2d_budgets"
 TARGETS = (3_000_000, 6_000_000, 9_000_000, 12_000_000, 15_000_000)
-SEEDS = range(60, 65)
 FORWARD_SEEDS = range(53, 58)
 TRUE = {"alpha": 1000.0, "beta": 5.0, "n": 2.0}
 PRIORS = {"alpha": (0.0, 10_000.0), "beta": (0.0, 40.0), "n": (0.0, 40.0)}
@@ -31,12 +29,6 @@ PRIORS = {"alpha": (0.0, 10_000.0), "beta": (0.0, 40.0), "n": (0.0, 40.0)}
 def format_millions(paths: float) -> str:
     return f"{paths / 1e6:g}M"
 
-
-def run_dir(seed: int) -> Path:
-    return BASE / (
-        "rep_parameter_fe_lambda1_guided_rejection_nocap_psamples_"
-        f"N10000_R50_seed{seed}_esshandoff_r0p5_k2"
-    )
 
 
 def forward_run_dir(seed: int) -> Path:

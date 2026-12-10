@@ -17,7 +17,6 @@ import scienceplots  # noqa: F401
 import nfkb_contraction_plot_helpers as shared
 
 
-OUT = shared.BASE / "figures/latest_parameter_guidance_3x5_budgets"
 TARGETS = (3_000_000, 5_000_000, 7_000_000, 9_000_000, 13_000_000)
 LABELS = {
     "kc1a": r"$k_{c1a}$",

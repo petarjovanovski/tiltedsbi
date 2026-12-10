@@ -70,7 +70,7 @@ cmake --build build-torch -j 4
 ```
 
 [`abc_smc.cpp`](abc_smc.cpp) is a complete LV learned-summary example. Its prior,
-fixed parameters, observation noise, particle count and bank size are defined in
+fixed parameters, observation noise, particle count and simulations per parameter are defined in
 one place. `ABCSMCConfig` specifies inference, the simulator callback supplies
 trajectories, and the summary callback applies the trained network. The same
 `forward_abc_smc` and `tilted_abc_smc` entry points runs forward or tilted inference according to those
