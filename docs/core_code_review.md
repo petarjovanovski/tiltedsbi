@@ -546,3 +546,5 @@ For the GitHub README, a short installation section, one model configuration, a 
 ## Linux observation regression comparison — 10 December 2026
 
 GitHub Linux CI exposed a bitwise comparison between std::normal_distribution(0, sd) and sd * std::normal_distribution(0, 1). The library may evaluate those equivalent expressions with different rounding. The reference-loop comparison now allows eight machine epsilons scaled by output magnitude; exact seeded repeatability of observe_trajectory remains required. Production simulation/observation code is unchanged.
+
+Torch CI also found the generic learned-summary example passing the removed fourth argument to write_round_summary_csv. Updated that call to the current three-argument interface.

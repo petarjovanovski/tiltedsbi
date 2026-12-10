@@ -82,6 +82,6 @@ int main(int argc, char **argv) {
   if (result.rounds.empty())
     throw std::runtime_error("No complete inference round");
   abc::write_round_summary_csv(output_dir / "round_summary.csv", result,
-                               names, inference.simulations_per_parameter);
+                               names);
   std::cout << "Saved " << result.rounds.size() << " rounds to " << output_dir << '\n';
 }
