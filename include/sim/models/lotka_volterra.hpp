@@ -9,76 +9,95 @@ struct LotkaVolterra {
   static constexpr int n_reactions = 3;
 
   // CASR coefficients for component i
-  static inline void component_params(int i, const double *x,
-                                      const double *theta, double &alpha,
+  static inline void component_params(int component, const double *state,
+                                      const double *parameters, double &alpha,
                                       double &beta, double &gamma,
                                       double &delta) {
-    const double th1 = theta[0], th2 = theta[1], th3 = theta[2];
-    const double x1 = std::max(0.0, x[0]);
-    const double x2 = std::max(0.0, x[1]);
+    const double prey_birth_rate = parameters[0],
+                 predation_rate = parameters[1],
+                 predator_death_rate = parameters[2];
+    const double prey = std::max(0.0, state[0]);
+    const double predator = std::max(0.0, state[1]);
 
-    if (i == 0) {
-      const double th2_x2 = th2 * x2;
+    if (component == 0) {
+      const double predation_rate_times_predator = predation_rate * predator;
       alpha = 0.0;
-      beta = th1 - th2_x2;
+      beta = prey_birth_rate - predation_rate_times_predator;
       gamma = 0.0;
-      delta = th1 + th2_x2;
+      delta = prey_birth_rate + predation_rate_times_predator;
     } else {
-      const double th2_x1 = th2 * x1;
+      const double predation_rate_times_prey = predation_rate * prey;
       alpha = 0.0;
-      beta = th2_x1 - th3;
+      beta = predation_rate_times_prey - predator_death_rate;
       gamma = 0.0;
-      delta = th2_x1 + th3;
+      delta = predation_rate_times_prey + predator_death_rate;
     }
   }
 
   // Aggregated Brownian increment dB_i from the reaction-level dW[0..R-1]
-  static inline double aggregate_dB(int i, const double *x, const double *theta,
-                                    const double *dW) {
-    const double th1 = theta[0], th2 = theta[1], th3 = theta[2];
-    const double x1 = std::max(0.0, x[0]);
-    const double x2 = std::max(0.0, x[1]);
+  static inline double aggregate_dB(int component, const double *state,
+                                    const double *parameters,
+                                    const double *brownian_increments) {
+    const double prey_birth_rate = parameters[0],
+                 predation_rate = parameters[1],
+                 predator_death_rate = parameters[2];
+    const double prey = std::max(0.0, state[0]);
+    const double predator = std::max(0.0, state[1]);
 
-    if (i == 0) {
+    if (component == 0) {
       // dB_0 = (sqrt(th1)*dW0 - sqrt(th2*x2)*dW1) / sqrt(th1 + th2*x2)
-      const double a = th1;
-      const double b = th2 * x2;
-      const double denom = std::sqrt(a + b);
-      if (denom < 1e-30)
+      const double prey_birth_intensity = prey_birth_rate;
+      const double predation_intensity = predation_rate * predator;
+      const double normalization =
+          std::sqrt(prey_birth_intensity + predation_intensity);
+      if (normalization < 1e-30)
         return 0.0;
-      return (std::sqrt(a) * dW[0] - std::sqrt(b) * dW[1]) / denom;
+      return (std::sqrt(prey_birth_intensity) * brownian_increments[0] -
+              std::sqrt(predation_intensity) * brownian_increments[1]) /
+             normalization;
     } else {
       // dB_1 = (sqrt(th2*x1)*dW1 - sqrt(th3)*dW2) / sqrt(th2*x1 + th3)
-      const double a = th2 * x1;
-      const double b = th3;
-      const double denom = std::sqrt(a + b);
-      if (denom < 1e-30)
+      const double predation_intensity = predation_rate * prey;
+      const double predator_death_intensity = predator_death_rate;
+      const double normalization =
+          std::sqrt(predation_intensity + predator_death_intensity);
+      if (normalization < 1e-30)
         return 0.0;
-      return (std::sqrt(a) * dW[1] - std::sqrt(b) * dW[2]) / denom;
+      return (std::sqrt(predation_intensity) * brownian_increments[1] -
+              std::sqrt(predator_death_intensity) * brownian_increments[2]) /
+             normalization;
     }
   }
 
-  static inline void em_step(double *x, double h, const double *dW,
-                             const double *theta) {
-    const double th1 = theta[0];
-    const double th2 = theta[1];
-    const double th3 = theta[2];
+  static inline void em_step(double *state, double step_size,
+                             const double *brownian_increments,
+                             const double *parameters) {
+    const double prey_birth_rate = parameters[0];
+    const double predation_rate = parameters[1];
+    const double predator_death_rate = parameters[2];
 
-    const double x1 = std::max(0.0, x[0]);
-    const double x2 = std::max(0.0, x[1]);
+    const double prey = std::max(0.0, state[0]);
+    const double predator = std::max(0.0, state[1]);
 
-    const double a1 = th1 * x1;
-    const double a2 = th2 * x1 * x2;
-    const double a3 = th3 * x2;
+    const double prey_birth_propensity = prey_birth_rate * prey;
+    const double predation_propensity = predation_rate * prey * predator;
+    const double predator_death_propensity = predator_death_rate * predator;
 
-    const double s1 = std::sqrt(std::max(0.0, a1));
-    const double s2 = std::sqrt(std::max(0.0, a2));
-    const double s3 = std::sqrt(std::max(0.0, a3));
+    const double prey_birth_noise_amplitude =
+        std::sqrt(std::max(0.0, prey_birth_propensity));
+    const double predation_noise_amplitude =
+        std::sqrt(std::max(0.0, predation_propensity));
+    const double predator_death_noise_amplitude =
+        std::sqrt(std::max(0.0, predator_death_propensity));
 
-    x[0] += (a1 - a2) * h + s1 * dW[0] - s2 * dW[1];
-    x[1] += (a2 - a3) * h + s2 * dW[1] - s3 * dW[2];
-    x[0] = std::max(x[0], 0.0);
-    x[1] = std::max(x[1], 0.0);
+    state[0] += (prey_birth_propensity - predation_propensity) * step_size +
+                prey_birth_noise_amplitude * brownian_increments[0] -
+                predation_noise_amplitude * brownian_increments[1];
+    state[1] += (predation_propensity - predator_death_propensity) * step_size +
+                predation_noise_amplitude * brownian_increments[1] -
+                predator_death_noise_amplitude * brownian_increments[2];
+    state[0] = std::max(state[0], 0.0);
+    state[1] = std::max(state[1], 0.0);
   }
 };
 

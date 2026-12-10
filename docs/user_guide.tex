@@ -1,0 +1,275 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{listings}
+\usepackage{hyperref}
+\lstset{language=C++,basicstyle=\small\ttfamily,breaklines=true,columns=fullflexible}
+\title{Tilted SBI: User Guide}
+\author{}
+\date{}
+\begin{document}
+\maketitle
+
+\section{Using the library with CMake}
+Install Eigen (\texttt{brew install eigen} on macOS). For a project containing
+\texttt{main.cpp}, use this \texttt{CMakeLists.txt}, replacing the repository path:
+\begin{lstlisting}[language={}]
+cmake_minimum_required(VERSION 3.12)
+project(my_simulation LANGUAGES CXX)
+add_subdirectory(/path/to/tiltedsbi tiltedsbi-build EXCLUDE_FROM_ALL)
+add_executable(my_simulation main.cpp)
+target_link_libraries(my_simulation PRIVATE tiltedsbi::tiltedsbi)
+\end{lstlisting}
+The header-only target supplies the include path, C++17 requirement and Eigen
+dependency. Build with \texttt{cmake -S . -B build}, then
+\texttt{cmake --build build --target my\_simulation}.
+
+\section{Parameters and priors}
+\texttt{ParamConfig} specifies the fixed parameters, the parameters to infer,
+and their priors. Currently, only independent uniform priors are supported.
+Include \texttt{abc/param\_config.hpp}. Specify the complete parameter template,
+the zero-based indices to infer, and independent uniform priors in the same order:
+\begin{lstlisting}
+abc::ParamConfig parameters;
+parameters.parameter_template.resize(3);
+parameters.parameter_template << 0.5, 0.0025, 0.3;
+parameters.inferred_indices = {1};
+parameters.prior = {abc::UniformPrior{0.001, 0.01}};
+\end{lstlisting}
+Here, only the second parameter is inferred; its template value is a placeholder.
+The other two parameters remain fixed. To sample and construct the complete vector:
+\begin{lstlisting}
+std::mt19937_64 generator(42);
+Eigen::VectorXd inferred_parameters(parameters.inferred_indices.size());
+Eigen::VectorXd full_parameters;
+parameters.sample_random(generator, inferred_parameters);
+parameters.fill_full(inferred_parameters, full_parameters);
+\end{lstlisting}
+Full and inferred parameter vectors use \texttt{Eigen::VectorXd}.
+Allocate one entry per inferred parameter before sampling.
+\texttt{fill\_full} writes the complete vector into its output argument.
+\texttt{in\_support} checks prior bounds; \texttt{log\_prior} evaluates the joint
+log prior. An \texttt{abc::Particle} stores the inferred parameters and a weight.
+
+\section{Summary whitening}
+Each row of an \texttt{Eigen::MatrixXd} contains one summary. Fit the mean and
+sample covariance with \texttt{fit\_summary\_whitening(summaries, ridge)};
+\texttt{whiten\_rows} applies the resulting transform to a summary matrix.
+For saved trajectories and a trained TorchScript network:
+\begin{lstlisting}
+#include "abc/summary_io.hpp"
+
+auto whitening = abc::fit_summary_whitening_from_files(
+    "trajectories.bin", "network.pt", false, 0.0, 1e-8);
+abc::save_whitening("whitening", whitening);
+\end{lstlisting}
+The Boolean and clipping limit must match preprocessing used for training;
+\texttt{false, 0.0} means no logarithm or upper clipping. Nonnegative input
+clipping follows the existing learned-summary pipelines. Trajectory files
+contain an unsigned 64-bit shape $(N,D,T)$ followed by channel-major float32
+values for each trajectory. The helper loads the network, evaluates summaries
+in batches, and fits whitening. It requires a Torch-enabled build. Saved
+whitening contains only the mean and Cholesky factor; ABC thresholds and the
+tilting scale are configured separately. The existing paper drivers retain
+their complete calibration files for compatibility.
+
+\section{Tilting-scale calibration}
+Use the prior-predictive squared distances to select calibration parameters.
+The simulator callback takes an inferred parameter vector and a seed and
+returns one observed trajectory. The summary callback takes a
+\texttt{TrajectoryBatch} and returns an Eigen summary matrix; it applies the
+same preprocessing as training. For example:
+\begin{lstlisting}
+abc::TauCalibrationConfig config;
+config.calibration_parameters = 500;
+config.simulations_per_parameter = 50;
+config.observation_dimension = observation_dimension;
+config.number_of_timepoints = number_of_timepoints;
+auto calibration = abc::calibrate_tau(
+    prior_parameters, prior_squared_distances,
+    whitening, whitened_observed_summary,
+    config, simulate, summarize);
+double tau = std::sqrt(calibration.tau_squared);
+\end{lstlisting}
+The convenience workflow is sequential; existing model drivers retain their
+parallel simulation setup and reuse the distance-cache builder.
+Each selected parameter gets fresh simulations once. Root finding reuses their
+distances and chooses the smallest squared scale within the search bounds
+satisfying the median ESS constraint (default normalized ESS: 0.5).
+Calibration summaries use ordinary interpolated quantiles, including averaging
+the two middle ESS values for even-sized calibration sets.
+Whitening stays fixed during this calibration.
+\texttt{CalibrationParameter} stores a parameter vector and its squared
+distances; \texttt{ParameterTiltStats} describes one parameter at one scale,
+and \texttt{CalibrationTiltSummary} aggregates across parameters.
+The unused calibration score is omitted from new CSVs; old caches remain readable. CSV functions are in
+\texttt{summary\_io.hpp}. Internal calibration scales are explicitly named
+\texttt{tau\_squared}; the paper's scale is its square root.
+
+The existing LV, repressilator and NF-$\kappa$B inference drivers default to
+calibration folders for 50 simulations per parameter, independently of inference
+$P$. Use an explicit calibration path for a different calibration count.
+
+\section{ABC--SMC}
+Forward and tilted inference use the same worker loop. A worker proposes one
+parameter, simulates \texttt{simulations\_per\_parameter} trajectories and
+repeats until its accepted-particle quota is filled. Proposals outside the
+prior count toward the proposal limit but require no simulation.
+\texttt{max\_attempts\_per\_particle} times the quota limits each worker's
+proposals per round (zero means unlimited in \texttt{ABCSMCConfig}).
+
+\begin{lstlisting}
+abc::ABCSMCConfig inference;
+inference.number_of_particles = 10000;
+inference.maximum_rounds = 5;
+inference.simulations_per_parameter = 1;
+inference.number_of_threads = 4;
+inference.initial_threshold = calibration.h0;
+inference.tau_squared = calibration.c_selected;
+auto posterior = abc::tilted_abc_smc(
+    prior, calibration, inference, simulate, summarize);
+// Replace tilted_abc_smc with forward_abc_smc for forward inference.
+\end{lstlisting}
+The simulator accepts full parameters and a seed; the summary callback accepts
+\texttt{TrajectoryBatch} and returns an Eigen matrix with one summary per row.
+The adapter reuses the fitted whitening transform. Simulations run concurrently;
+summary callbacks are serialized. Only one parameter's $P$ trajectories are
+stored per worker. The round-end callback runs after workers finish.
+
+The ABC likelihood is the fraction of simulations with finite distance strictly
+below the threshold. Invalid simulations fail. Weights include this likelihood
+and the prior/proposal ratio. The calibrated \texttt{tau\_squared} remains
+fixed; calibration with $P=50$ is independent of inference with $P=1$.
+Forward uses the mean accepted squared distance; tilted inference uses the
+exponentially weighted mean accepted squared distance. Both apply the same
+interpolated \texttt{quantile} across particles, followed by a square root and
+a positive numerical floor. There is no separate median convention or shrink
+fallback. Tilted ancestor probabilities are proportional to $w_i\exp(-F_i)$;
+the covariance is fitted using those probabilities, as in the original guided
+implementation.
+
+The two public entry points have matching arguments and return
+\texttt{InferenceResult}. For a custom summary and distance, both also accept:
+\begin{lstlisting}
+auto posterior = abc::forward_abc_smc(
+    prior, observed_summary, inference, simulate, summarize, distance);
+// tilted_abc_smc accepts exactly the same arguments.
+\end{lstlisting}
+Here the simulator takes a full-parameter pointer and seed, the summarizer
+accepts one trajectory, and the distance callback returns a nonnegative distance.
+The calibrated-summary overload above takes an Eigen full-parameter vector
+and a seed, and summarizes a TrajectoryBatch. The entry points select the
+forward or tilted proposal/tolerance rules; only the internal engine and
+adapters live in \texttt{abc::detail}.
+
+The initial threshold defaults to infinity and may instead be supplied
+externally, for example from a prior-predictive median. A fixed seed and thread
+count give repeatable random streams. Incomplete rounds are discarded and their
+actual work is returned in \texttt{InferenceResult} for both methods; completed
+rounds are retained. The field \texttt{total\_simulations} counts completed rounds.
+
+\section{Inference output}
+\texttt{abc/inference\_output.hpp} writes particles and diagnostics for each
+completed round, and a CSV summary across rounds. \texttt{threshold} and
+\texttt{next\_threshold} are ABC tolerances, not integration time steps.
+\texttt{number\_of\_proposals} counts parameter proposals in the round;
+\texttt{round\_simulations} and \texttt{cumulative\_simulations} count simulated
+trajectories in the round and through all completed rounds, including rejected
+proposals. They exclude prior-predictive generation and calibration.
+Individual summary ESS and free energies are stored with each particle;
+posterior-weighted median diagnostics are not computed.
+\texttt{parameter\_guidance\_active} is false in forward runs and round zero.
+
+\section{Boundary policies}
+\texttt{sim/boundary.hpp} provides \texttt{ProjectNonnegative},
+\texttt{AbsorbAtZero} and \texttt{ReflectUnitInterval}. The policy's
+\texttt{apply} function handles the original coordinate; absorption policies
+also check the Lamperti coordinate through
+\texttt{reached\_transformed\_boundary}. These names replace
+\texttt{Project0}, \texttt{Absorb0} and \texttt{Reflect01Fast}; numerical
+behavior is unchanged.
+
+\section{Scalar CASR steps}
+\texttt{sim/casr\_steppers.hpp} provides \texttt{to\_lamperti} and
+\texttt{from\_lamperti}, coefficient conversion through
+\texttt{casr\_to\_lamperti}, and the deterministic
+\texttt{lamperti\_drift\_flow}. The scalar compositions remain
+\texttt{step\_ode\_sde\_ode} (half drift, noise, half drift) and
+\texttt{step\_ode\_sde} (drift, noise). A boundary policy is supplied as
+the template argument. These naming changes leave the numerical methods unchanged.
+
+\section{Hodgkin--Huxley trajectories}
+\texttt{sim/hh\_solver.hpp} returns \texttt{HHPath}, with \texttt{times}
+and a component-major \texttt{trajectory} vector containing voltage and the
+three gates. The \texttt{simulate\_hh\_em\_path},
+\texttt{simulate\_hh\_ls\_path}, \texttt{simulate\_hh\_lt\_path} and
+\texttt{simulate\_hh\_milstein\_path} wrappers share one time-stepping loop.
+Times are available for output; hand-written summaries use the trajectory.
+Storage remains \texttt{std::vector<double>}; no neural network is required.
+
+\section{Noise--drift--noise splitting}
+\texttt{sim/noise\_drift\_noise.hpp} provides \texttt{noise\_drift\_noise\_step}:
+a joint noise half-step, a symmetric coordinate drift sweep, and a second joint
+noise half-step. \texttt{affine\_drift\_flow} advances each conditional affine
+ODE; \texttt{forward\_drift\_sweep} and \texttt{reverse\_drift\_sweep} compose
+these flows. \texttt{joint\_noise\_step} reuses the model's Euler--Maruyama update
+with zero drift-step duration and the supplied Brownian increments. NF-$\kappa$B
+retains its model-specific cached drift flow. Historical command-line labels
+\texttt{kickdriftkick} are retained for existing scripts and result paths.
+
+\section{Brownian increments}
+\texttt{BrownianNoise} generates fresh increments during simulation;
+\texttt{set\_step\_size(h)} sets their scaling. \texttt{next\_full} draws
+one set with variance $h$ per channel, and \texttt{next\_halves} draws two
+independent sets with variance $h/2$ each.
+
+\texttt{StoredBrownianNoise} replays increments created by
+\texttt{generate\_base\_half\_increments}. Coarse increments are sums of
+consecutive fine increments, preserving a common Brownian path for numerical
+comparisons. \texttt{set\_coarsening\_factor(k)} groups $k$ fine increments
+per half-step and resets the path position; \texttt{reset()} replays the path.
+For fine spacing $\delta t$, the full step is $2k\delta t$.
+\texttt{set\_step\_size} does not rescale stored noise. Fresh noise with the
+same seed alone does not guarantee coupling across step sizes.
+
+\section{Observation model}
+\texttt{sim/observation.hpp} selects components from a component-major latent
+trajectory and optionally adds independent Gaussian measurement errors.
+\begin{lstlisting}
+auto observed = sim::observe_trajectory(
+    trajectory, 6, {1, 3, 5}, measurement_sd, observation_seed);
+\end{lstlisting}
+Component indices are zero-based; output follows their specified order.
+An SD of zero selects components without noise. Observation noise is not
+clipped, and its seed is supplied independently of the simulator's Brownian
+noise. Existing LV/repressilator callers retain their historical seed mixing
+and noise settings; the general function itself uses the supplied seed directly.
+
+\section{Optional symbolic CASR analysis}
+\texttt{sim/symbolic/casr\_analysis.hpp} accepts symbolic propensities and
+\texttt{nu[species][reaction]}, constructs each drift and diagonal variance,
+and checks affine dependence on its own independent state symbol.
+\texttt{analyze\_equations} accepts direct drift/variance expressions for HH.
+Non-affine or unresolved expressions require separate treatment. Domains,
+nonnegativity and boundary policies remain the user's responsibility.
+
+The generator emits numerical \texttt{component\_params}, propensities,
+reaction-noise aggregation and EM updates, with no symbolic operations during
+simulation. Opaque rates must declare their dependencies and have matching
+numerical C++ bindings. Existing handwritten production models are unchanged.
+Enable \texttt{BUILD\_SYMBOLIC\_MODELS} and set
+\texttt{SYMBOLICCXX\_INCLUDE\_DIR} to the upstream headers directory;
+see \texttt{examples/symbolic/README.md}. Four-model tests classify LV (2),
+repressilator (6), NF-$\kappa$B (11 with piecewise $K_n$ separate), and HH
+(3 stochastic gates plus an affine voltage ODE). There is no guarantee of
+identical runtime merely from eliminating symbolic evaluation; the generated
+numerical expressions must still be benchmarked for a chosen model/compiler.
+
+\section{Coordinate splitting schedules}
+\texttt{Schedule<HalfBlock<0>, FullBlock<1>, HalfBlock<0>>} updates
+coordinate 0 for half a step, coordinate 1 for a full step, then coordinate 0
+for another half step. Blocks execute in their declared order through a C++17
+comma fold expression; the first and second half-blocks use their corresponding
+Brownian half-increments, and full blocks use their sum. The public block and
+schedule interfaces are unchanged.
+
+\end{document}

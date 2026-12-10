@@ -48,7 +48,7 @@ else
 fi
 
 if [[ ! -f "${CALIBRATION_DIR}/summary.json" ]]; then
-  ./build/hh_calibrate_summary_gaussian \
+  ./build/hh_fit_whitening \
     --data-dir "$PILOT_DIR" \
     --out-dir "$CALIBRATION_DIR" \
     --h-quantile 0.5 --diagonal

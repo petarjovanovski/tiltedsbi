@@ -53,17 +53,17 @@ struct NFkB {
     double TNF = 1.0;
   };
 
-  static inline Params params_from_theta(const double *theta) {
-    Params p;
-    p.omega = omega_ref();
-    if (theta != nullptr) {
-      p.TNFKB = theta[0];
-      p.kc1a = theta[1];
-      p.c5a = theta[2];
-      p.kbA20 = theta[3];
-      p.TNF = theta[4];
+  static inline Params params_from_theta(const double *parameters) {
+    Params model_parameters;
+    model_parameters.omega = omega_ref();
+    if (parameters != nullptr) {
+      model_parameters.TNFKB = parameters[0];
+      model_parameters.kc1a = parameters[1];
+      model_parameters.c5a = parameters[2];
+      model_parameters.kbA20 = parameters[3];
+      model_parameters.TNF = parameters[4];
     }
-    return p;
+    return model_parameters;
   }
 
   static inline void set_omega(double omega) {
@@ -101,306 +101,392 @@ struct NFkB {
       {0, 0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0},   // 25
   };
 
-  static inline void propensities(const double *x, const Params &p, double *a) {
-    const double Nc = std::max(0.0, x[0]);
-    const double Ic = std::max(0.0, x[1]);
-    const double NIc = std::max(0.0, x[2]);
-    const double Nn = std::max(0.0, x[3]);
-    const double In = std::max(0.0, x[4]);
-    const double NIn = std::max(0.0, x[5]);
-    const double Im = std::max(0.0, x[6]);
-    const double Kn = std::max(0.0, x[7]);
-    const double Ka = std::max(0.0, x[8]);
-    const double Am = std::max(0.0, x[9]);
-    const double A = std::max(0.0, x[10]);
-    const double NIp = std::max(0.0, x[11]);
+  static inline void propensities(const double *state,
+                                  const Params &model_parameters,
+                                  double *reaction_propensities) {
+    const double Nc = std::max(0.0, state[0]);
+    const double Ic = std::max(0.0, state[1]);
+    const double NIc = std::max(0.0, state[2]);
+    const double Nn = std::max(0.0, state[3]);
+    const double In = std::max(0.0, state[4]);
+    const double NIn = std::max(0.0, state[5]);
+    const double Im = std::max(0.0, state[6]);
+    const double Kn = std::max(0.0, state[7]);
+    const double Ka = std::max(0.0, state[8]);
+    const double Am = std::max(0.0, state[9]);
+    const double A = std::max(0.0, state[10]);
+    const double NIp = std::max(0.0, state[11]);
 
-    const double TNFKB_count = p.TNFKB * p.omega;
+    const double TNFKB_count = model_parameters.TNFKB * model_parameters.omega;
     (void)TNFKB_count;
-    const double TIKK_count = p.TIKK * p.omega;
+    const double TIKK_count = model_parameters.TIKK * model_parameters.omega;
 
-    const double n_pow = std::pow(Nn, p.h);
-    const double K0 = std::pow(p.k * p.omega / p.kv, p.h);
-    const double hill = (n_pow + K0 > 0.0) ? (n_pow / (n_pow + K0)) : 0.0;
+    const double nuclear_nfkb_power = std::pow(Nn, model_parameters.h);
+    const double hill_threshold_power = std::pow(
+        model_parameters.k * model_parameters.omega / model_parameters.kv,
+        model_parameters.h);
+    const double hill =
+        (nuclear_nfkb_power + hill_threshold_power > 0.0)
+            ? (nuclear_nfkb_power / (nuclear_nfkb_power + hill_threshold_power))
+            : 0.0;
 
-    a[0] = p.ka1a * Ic * Nc / p.omega;
-    a[1] = p.kd1a * NIc;
-    a[2] = p.kv * p.ka1a * In * Nn / p.omega;
-    a[3] = p.kd1a * NIn;
-    a[4] = p.kc1a * Ka * Ic / p.omega;
-    a[5] = p.kc2a * Ka * NIc / p.omega;
-    a[6] = p.kt2a * NIp;
-    a[7] = p.ki1 * Nc;
-    a[8] = p.ke1 * p.kv * Nn;
-    a[9] = p.ke2a * p.kv * NIn;
-    a[10] = p.ki3a * Ic;
-    a[11] = p.ke3a * p.kv * In;
-    a[12] = (p.c1a * p.omega) * hill;
-    a[13] = p.c2a * Im;
-    a[14] = p.c3a * Im;
-    a[15] = p.c4a * Ic;
-    a[16] = p.c4a * In;
-    a[17] = p.c5a * NIc;
-    a[18] = (p.c1 * p.omega) * hill;
-    a[19] = p.c2 * Am;
-    a[20] = p.c3 * Am;
-    a[21] = p.c4 * A;
+    reaction_propensities[0] =
+        model_parameters.ka1a * Ic * Nc / model_parameters.omega;
+    reaction_propensities[1] = model_parameters.kd1a * NIc;
+    reaction_propensities[2] = model_parameters.kv * model_parameters.ka1a *
+                               In * Nn / model_parameters.omega;
+    reaction_propensities[3] = model_parameters.kd1a * NIn;
+    reaction_propensities[4] =
+        model_parameters.kc1a * Ka * Ic / model_parameters.omega;
+    reaction_propensities[5] =
+        model_parameters.kc2a * Ka * NIc / model_parameters.omega;
+    reaction_propensities[6] = model_parameters.kt2a * NIp;
+    reaction_propensities[7] = model_parameters.ki1 * Nc;
+    reaction_propensities[8] = model_parameters.ke1 * model_parameters.kv * Nn;
+    reaction_propensities[9] =
+        model_parameters.ke2a * model_parameters.kv * NIn;
+    reaction_propensities[10] = model_parameters.ki3a * Ic;
+    reaction_propensities[11] =
+        model_parameters.ke3a * model_parameters.kv * In;
+    reaction_propensities[12] =
+        (model_parameters.c1a * model_parameters.omega) * hill;
+    reaction_propensities[13] = model_parameters.c2a * Im;
+    reaction_propensities[14] = model_parameters.c3a * Im;
+    reaction_propensities[15] = model_parameters.c4a * Ic;
+    reaction_propensities[16] = model_parameters.c4a * In;
+    reaction_propensities[17] = model_parameters.c5a * NIc;
+    reaction_propensities[18] =
+        (model_parameters.c1 * model_parameters.omega) * hill;
+    reaction_propensities[19] = model_parameters.c2 * Am;
+    reaction_propensities[20] = model_parameters.c3 * Am;
+    reaction_propensities[21] = model_parameters.c4 * A;
 
-    double Ki_count = TIKK_count - Kn - Ka;
-    if (Ki_count < 0.0) {
-      Ki_count = 0.0;
+    double inactive_ikk_count = TIKK_count - Kn - Ka;
+    if (inactive_ikk_count < 0.0) {
+      inactive_ikk_count = 0.0;
     }
-    const double denom = p.kbA20 * p.omega + A * p.TNF;
-    a[22] = (denom > 0.0) ? p.kp * Ki_count * (p.kbA20 * p.omega / denom) : 0.0;
-    a[23] = (p.TNF * p.ka) * Kn;
-    a[24] = p.ki * Ka;
+    const double normalization =
+        model_parameters.kbA20 * model_parameters.omega +
+        A * model_parameters.TNF;
+    reaction_propensities[22] =
+        (normalization > 0.0) ? model_parameters.kp * inactive_ikk_count *
+                                    (model_parameters.kbA20 *
+                                     model_parameters.omega / normalization)
+                              : 0.0;
+    reaction_propensities[23] =
+        (model_parameters.TNF * model_parameters.ka) * Kn;
+    reaction_propensities[24] = model_parameters.ki * Ka;
 
-    for (int j = 0; j < n_reactions; ++j) {
-      a[j] = std::max(0.0, a[j]) * p.rate_scale;
+    for (int reaction = 0; reaction < n_reactions; ++reaction) {
+      reaction_propensities[reaction] =
+          std::max(0.0, reaction_propensities[reaction]) *
+          model_parameters.rate_scale;
     }
   }
 
   // Stable x0 used by scripts; NIp is set by conservation.
-  static inline std::array<double, dim> default_x0_counts(const Params &p) {
-    std::array<double, dim> x0 = {
-        0.0036 * p.omega, // Nc
-        0.0160 * p.omega, // Ic
-        0.0719 * p.omega, // NIc
-        0.0042 * p.omega, // Nn
-        0.0013 * p.omega, // In
-        0.0003 * p.omega, // NIn
-        0.0000 * p.omega, // Im
-        0.0800 * p.omega, // Kn
-        0.0000 * p.omega, // Ka
-        0.0000 * p.omega, // Am
-        0.0014 * p.omega, // A
-        0.0,              // NIp (filled below)
+  static inline std::array<double, dim>
+  default_x0_counts(const Params &model_parameters) {
+    std::array<double, dim> initial_state = {
+        0.0036 * model_parameters.omega, // Nc
+        0.0160 * model_parameters.omega, // Ic
+        0.0719 * model_parameters.omega, // NIc
+        0.0042 * model_parameters.omega, // Nn
+        0.0013 * model_parameters.omega, // In
+        0.0003 * model_parameters.omega, // NIn
+        0.0000 * model_parameters.omega, // Im
+        0.0800 * model_parameters.omega, // Kn
+        0.0000 * model_parameters.omega, // Ka
+        0.0000 * model_parameters.omega, // Am
+        0.0014 * model_parameters.omega, // A
+        0.0,                             // NIp (filled below)
     };
-    const double tn = p.TNFKB * p.omega;
+    const double total_nfkb_count =
+        model_parameters.TNFKB * model_parameters.omega;
     // Note: "+ x0[5]" (NIn) is kept deliberately because all published results
     // were generated with it. Exact conservation of total NF-kB
     // (Nc + NIc + Nn + NIn + NIp = TNFKB * omega) would use "- x0[5]"; as
     // written, the initial total is TNFKB * omega + 2 * NIn(0).
-    x0[11] = std::max(0.0, tn - x0[0] - x0[2] - x0[3] + x0[5]);
-    return x0;
+    initial_state[11] =
+        std::max(0.0, total_nfkb_count - initial_state[0] - initial_state[2] -
+                          initial_state[3] + initial_state[5]);
+    return initial_state;
   }
 
-  static inline double reaction_propensity(int j, const double *x,
-                                           const Params &p) {
-    const auto state = [&](int i) { return std::max(0.0, x[i]); };
+  static inline double reaction_propensity(int reaction, const double *state,
+                                           const Params &model_parameters) {
+    const auto nonnegative_component = [&](int component) {
+      return std::max(0.0, state[component]);
+    };
     double value = 0.0;
-    switch (j) {
+    switch (reaction) {
     case 0:
-      value = p.ka1a * state(1) * state(0) / p.omega;
+      value = model_parameters.ka1a * nonnegative_component(1) *
+              nonnegative_component(0) / model_parameters.omega;
       break;
     case 1:
-      value = p.kd1a * state(2);
+      value = model_parameters.kd1a * nonnegative_component(2);
       break;
     case 2:
-      value = p.kv * p.ka1a * state(4) * state(3) / p.omega;
+      value = model_parameters.kv * model_parameters.ka1a *
+              nonnegative_component(4) * nonnegative_component(3) /
+              model_parameters.omega;
       break;
     case 3:
-      value = p.kd1a * state(5);
+      value = model_parameters.kd1a * nonnegative_component(5);
       break;
     case 4:
-      value = p.kc1a * state(8) * state(1) / p.omega;
+      value = model_parameters.kc1a * nonnegative_component(8) *
+              nonnegative_component(1) / model_parameters.omega;
       break;
     case 5:
-      value = p.kc2a * state(8) * state(2) / p.omega;
+      value = model_parameters.kc2a * nonnegative_component(8) *
+              nonnegative_component(2) / model_parameters.omega;
       break;
     case 6:
-      value = p.kt2a * state(11);
+      value = model_parameters.kt2a * nonnegative_component(11);
       break;
     case 7:
-      value = p.ki1 * state(0);
+      value = model_parameters.ki1 * nonnegative_component(0);
       break;
     case 8:
-      value = p.ke1 * p.kv * state(3);
+      value =
+          model_parameters.ke1 * model_parameters.kv * nonnegative_component(3);
       break;
     case 9:
-      value = p.ke2a * p.kv * state(5);
+      value = model_parameters.ke2a * model_parameters.kv *
+              nonnegative_component(5);
       break;
     case 10:
-      value = p.ki3a * state(1);
+      value = model_parameters.ki3a * nonnegative_component(1);
       break;
     case 11:
-      value = p.ke3a * p.kv * state(4);
+      value = model_parameters.ke3a * model_parameters.kv *
+              nonnegative_component(4);
       break;
     case 12:
     case 18: {
-      const double n_pow = std::pow(state(3), p.h);
-      const double k0 = std::pow(p.k * p.omega / p.kv, p.h);
-      const double hill = (n_pow + k0 > 0.0) ? n_pow / (n_pow + k0) : 0.0;
-      value = ((j == 12) ? p.c1a : p.c1) * p.omega * hill;
+      const double nuclear_nfkb_power =
+          std::pow(nonnegative_component(3), model_parameters.h);
+      const double hill_threshold_power = std::pow(
+          model_parameters.k * model_parameters.omega / model_parameters.kv,
+          model_parameters.h);
+      const double hill =
+          (nuclear_nfkb_power + hill_threshold_power > 0.0)
+              ? nuclear_nfkb_power / (nuclear_nfkb_power + hill_threshold_power)
+              : 0.0;
+      value = ((reaction == 12) ? model_parameters.c1a : model_parameters.c1) *
+              model_parameters.omega * hill;
       break;
     }
     case 13:
-      value = p.c2a * state(6);
+      value = model_parameters.c2a * nonnegative_component(6);
       break;
     case 14:
-      value = p.c3a * state(6);
+      value = model_parameters.c3a * nonnegative_component(6);
       break;
     case 15:
-      value = p.c4a * state(1);
+      value = model_parameters.c4a * nonnegative_component(1);
       break;
     case 16:
-      value = p.c4a * state(4);
+      value = model_parameters.c4a * nonnegative_component(4);
       break;
     case 17:
-      value = p.c5a * state(2);
+      value = model_parameters.c5a * nonnegative_component(2);
       break;
     case 19:
-      value = p.c2 * state(9);
+      value = model_parameters.c2 * nonnegative_component(9);
       break;
     case 20:
-      value = p.c3 * state(9);
+      value = model_parameters.c3 * nonnegative_component(9);
       break;
     case 21:
-      value = p.c4 * state(10);
+      value = model_parameters.c4 * nonnegative_component(10);
       break;
     case 22: {
-      const double ki_count =
-          std::max(0.0, p.TIKK * p.omega - state(7) - state(8));
-      const double kb_count = p.kbA20 * p.omega;
-      const double denom = kb_count + state(10) * p.TNF;
-      value = (denom > 0.0) ? p.kp * ki_count * kb_count / denom : 0.0;
+      const double inactive_ikk_count = std::max(
+          0.0, model_parameters.TIKK * model_parameters.omega -
+                   nonnegative_component(7) - nonnegative_component(8));
+      const double a20_threshold_count =
+          model_parameters.kbA20 * model_parameters.omega;
+      const double normalization =
+          a20_threshold_count +
+          nonnegative_component(10) * model_parameters.TNF;
+      value = (normalization > 0.0) ? model_parameters.kp * inactive_ikk_count *
+                                          a20_threshold_count / normalization
+                                    : 0.0;
       break;
     }
     case 23:
-      value = p.TNF * p.ka * state(7);
+      value =
+          model_parameters.TNF * model_parameters.ka * nonnegative_component(7);
       break;
     case 24:
-      value = p.ki * state(8);
+      value = model_parameters.ki * nonnegative_component(8);
       break;
     }
-    return std::max(0.0, value) * p.rate_scale;
+    return std::max(0.0, value) * model_parameters.rate_scale;
   }
 
-  static inline void drift_component_params(int i, const double *x,
-                                            const Params &p, double &alpha,
-                                            double &beta) {
+  static inline void drift_component_params(int component, const double *state,
+                                            const Params &model_parameters,
+                                            double &alpha, double &beta) {
     alpha = 0.0;
     beta = 0.0;
 
-    const auto state = [&](int d) { return std::max(0.0, x[d]); };
+    const auto nonnegative_component = [&](int component) {
+      return std::max(0.0, state[component]);
+    };
     const auto rate = [&](double value) {
-      return std::max(0.0, value) * p.rate_scale;
+      return std::max(0.0, value) * model_parameters.rate_scale;
     };
     const auto slope = [&](double value) {
-      const double scaled = rate(value);
-      return (std::fabs(scaled) < 1e-12) ? 0.0 : scaled;
+      const double scaled_rate = rate(value);
+      return (std::fabs(scaled_rate) < 1e-12) ? 0.0 : scaled_rate;
     };
 
-    switch (i) {
+    switch (component) {
     case 0: // Nc
-      alpha = rate(p.kd1a * state(2)) + rate(p.kt2a * state(11)) +
-              rate(p.ke1 * p.kv * state(3)) + rate(p.c5a * state(2));
-      beta = -slope(p.ka1a * state(1) / p.omega) - slope(p.ki1);
+      alpha = rate(model_parameters.kd1a * nonnegative_component(2)) +
+              rate(model_parameters.kt2a * nonnegative_component(11)) +
+              rate(model_parameters.ke1 * model_parameters.kv *
+                   nonnegative_component(3)) +
+              rate(model_parameters.c5a * nonnegative_component(2));
+      beta = -slope(model_parameters.ka1a * nonnegative_component(1) /
+                    model_parameters.omega) -
+             slope(model_parameters.ki1);
       return;
     case 1: // Ic
-      alpha = rate(p.kd1a * state(2)) +
-              rate(p.ke3a * p.kv * state(4)) + rate(p.c2a * state(6));
-      beta = -slope(p.ka1a * state(0) / p.omega) -
-             slope(p.kc1a * state(8) / p.omega) - slope(p.ki3a) -
-             slope(p.c4a);
+      alpha = rate(model_parameters.kd1a * nonnegative_component(2)) +
+              rate(model_parameters.ke3a * model_parameters.kv *
+                   nonnegative_component(4)) +
+              rate(model_parameters.c2a * nonnegative_component(6));
+      beta = -slope(model_parameters.ka1a * nonnegative_component(0) /
+                    model_parameters.omega) -
+             slope(model_parameters.kc1a * nonnegative_component(8) /
+                   model_parameters.omega) -
+             slope(model_parameters.ki3a) - slope(model_parameters.c4a);
       return;
     case 2: // NIc
-      alpha = rate(p.ka1a * state(1) * state(0) / p.omega) +
-              rate(p.ke2a * p.kv * state(5));
-      beta = -slope(p.kd1a) - slope(p.kc2a * state(8) / p.omega) -
-             slope(p.c5a);
+      alpha = rate(model_parameters.ka1a * nonnegative_component(1) *
+                   nonnegative_component(0) / model_parameters.omega) +
+              rate(model_parameters.ke2a * model_parameters.kv *
+                   nonnegative_component(5));
+      beta = -slope(model_parameters.kd1a) -
+             slope(model_parameters.kc2a * nonnegative_component(8) /
+                   model_parameters.omega) -
+             slope(model_parameters.c5a);
       return;
     case 3: // Nn
-      alpha = rate(p.kd1a * state(5)) + rate(p.ki1 * state(0));
-      beta = -slope(p.kv * p.ka1a * state(4) / p.omega) -
-             slope(p.ke1 * p.kv);
+      alpha = rate(model_parameters.kd1a * nonnegative_component(5)) +
+              rate(model_parameters.ki1 * nonnegative_component(0));
+      beta = -slope(model_parameters.kv * model_parameters.ka1a *
+                    nonnegative_component(4) / model_parameters.omega) -
+             slope(model_parameters.ke1 * model_parameters.kv);
       return;
     case 4: // In
-      alpha = rate(p.kd1a * state(5)) + rate(p.ki3a * state(1));
-      beta = -slope(p.kv * p.ka1a * state(3) / p.omega) -
-             slope(p.ke3a * p.kv) - slope(p.c4a);
+      alpha = rate(model_parameters.kd1a * nonnegative_component(5)) +
+              rate(model_parameters.ki3a * nonnegative_component(1));
+      beta = -slope(model_parameters.kv * model_parameters.ka1a *
+                    nonnegative_component(3) / model_parameters.omega) -
+             slope(model_parameters.ke3a * model_parameters.kv) -
+             slope(model_parameters.c4a);
       return;
     case 5: // NIn
-      alpha = rate(p.kv * p.ka1a * state(4) * state(3) / p.omega);
-      beta = -slope(p.kd1a) - slope(p.ke2a * p.kv);
+      alpha = rate(model_parameters.kv * model_parameters.ka1a *
+                   nonnegative_component(4) * nonnegative_component(3) /
+                   model_parameters.omega);
+      beta = -slope(model_parameters.kd1a) -
+             slope(model_parameters.ke2a * model_parameters.kv);
       return;
     case 6: // Im
-      alpha = reaction_propensity(12, x, p);
-      beta = -slope(p.c3a);
+      alpha = reaction_propensity(12, state, model_parameters);
+      beta = -slope(model_parameters.c3a);
       return;
     case 7: { // Kn
-      const double ka = state(8);
-      const double a20 = state(10);
-      const double kb_count = p.kbA20 * p.omega;
-      const double denom = kb_count + a20 * p.TNF;
-      const double limit = p.TIKK * p.omega - ka;
+      const double ka = nonnegative_component(8);
+      const double a20 = nonnegative_component(10);
+      const double a20_threshold_count =
+          model_parameters.kbA20 * model_parameters.omega;
+      const double normalization =
+          a20_threshold_count + a20 * model_parameters.TNF;
+      const double limit = model_parameters.TIKK * model_parameters.omega - ka;
       const double activation_rate =
-          (denom > 0.0) ? rate(p.kp * kb_count / denom) : 0.0;
-      beta = -rate(p.TNF * p.ka);
-      if (state(7) < limit) {
+          (normalization > 0.0)
+              ? rate(model_parameters.kp * a20_threshold_count / normalization)
+              : 0.0;
+      beta = -rate(model_parameters.TNF * model_parameters.ka);
+      if (nonnegative_component(7) < limit) {
         alpha = activation_rate * limit;
         beta -= activation_rate;
       }
       return;
     }
     case 8: // Ka
-      alpha = rate(p.TNF * p.ka * state(7));
-      beta = -slope(p.ki);
+      alpha = rate(model_parameters.TNF * model_parameters.ka *
+                   nonnegative_component(7));
+      beta = -slope(model_parameters.ki);
       return;
     case 9: // Am
-      alpha = reaction_propensity(18, x, p);
-      beta = -slope(p.c3);
+      alpha = reaction_propensity(18, state, model_parameters);
+      beta = -slope(model_parameters.c3);
       return;
     case 10: // A
-      alpha = rate(p.c2 * state(9));
-      beta = -slope(p.c4);
+      alpha = rate(model_parameters.c2 * nonnegative_component(9));
+      beta = -slope(model_parameters.c4);
       return;
     case 11: // NIp
-      alpha = rate(p.kc2a * state(8) * state(2) / p.omega);
-      beta = -slope(p.kt2a);
+      alpha = rate(model_parameters.kc2a * nonnegative_component(8) *
+                   nonnegative_component(2) / model_parameters.omega);
+      beta = -slope(model_parameters.kt2a);
       return;
     }
   }
 
   struct NDNDriftCache {
-    Params params;
-    double h = 0.0;
-    std::array<double, dim> exp_half{};
-    std::array<double, dim> phi_half{};
-    std::array<double, dim> exp_full{};
-    std::array<double, dim> phi_full{};
+    Params model_parameters;
+    double step_size = 0.0;
+    std::array<double, dim> half_step_exponential_factors{};
+    std::array<double, dim> half_step_forcing_factors{};
+    std::array<double, dim> full_step_exponential_factors{};
+    std::array<double, dim> full_step_forcing_factors{};
   };
 
-  static inline void affine_flow_factors(double beta, double h, double &e,
-                                         double &phi) {
+  static inline void affine_flow_factors(double beta, double step_size,
+                                         double &exponential_factor,
+                                         double &forcing_factor) {
     if (std::fabs(beta) < 1e-14) {
-      e = 1.0;
-      phi = h;
+      exponential_factor = 1.0;
+      forcing_factor = step_size;
       return;
     }
-    e = std::exp(beta * h);
-    phi = (e - 1.0) / beta;
+    exponential_factor = std::exp(beta * step_size);
+    forcing_factor = (exponential_factor - 1.0) / beta;
   }
 
-  static inline NDNDriftCache make_ndn_drift_cache(const double *theta,
-                                                    double h) {
+  static inline NDNDriftCache make_ndn_drift_cache(const double *parameters,
+                                                   double step_size) {
     NDNDriftCache cache;
-    cache.params = params_from_theta(theta);
-    cache.h = h;
-    cache.exp_half.fill(1.0);
-    cache.phi_half.fill(0.5 * h);
-    cache.exp_full.fill(1.0);
-    cache.phi_full.fill(h);
+    cache.model_parameters = params_from_theta(parameters);
+    cache.step_size = step_size;
+    cache.half_step_exponential_factors.fill(1.0);
+    cache.half_step_forcing_factors.fill(0.5 * step_size);
+    cache.full_step_exponential_factors.fill(1.0);
+    cache.full_step_forcing_factors.fill(step_size);
 
-    const double zero[dim] = {};
-    constexpr int constant_beta_components[6] = {5, 6, 8, 9, 10, 11};
-    for (const int i : constant_beta_components) {
+    const double zero_state[dim] = {};
+    constexpr int constant_slope_components[6] = {5, 6, 8, 9, 10, 11};
+    for (const int component : constant_slope_components) {
       double alpha, beta;
-      drift_component_params(i, zero, cache.params, alpha, beta);
+      drift_component_params(component, zero_state, cache.model_parameters,
+                             alpha, beta);
       (void)alpha;
-      affine_flow_factors(beta, 0.5 * h, cache.exp_half[i],
-                          cache.phi_half[i]);
-      affine_flow_factors(beta, h, cache.exp_full[i], cache.phi_full[i]);
+      affine_flow_factors(beta, 0.5 * step_size,
+                          cache.half_step_exponential_factors[component],
+                          cache.half_step_forcing_factors[component]);
+      affine_flow_factors(beta, step_size,
+                          cache.full_step_exponential_factors[component],
+                          cache.full_step_forcing_factors[component]);
     }
     return cache;
   }
@@ -409,108 +495,130 @@ struct NFkB {
   // max(0, TIKK*omega - Kn - Ka), so the drift is piecewise affine in Kn with
   // a kink at Kn = TIKK*omega - Ka; a single affine linearisation is wrong on
   // one side of it.
-  static inline double kn_drift_flow(const double *x, const Params &p,
-                                     double h) {
-    double kn = std::max(0.0, x[7]);
-    const double limit = p.TIKK * p.omega - std::max(0.0, x[8]);
-    const double decay = std::max(0.0, p.TNF * p.ka) * p.rate_scale;
+  static inline double kn_drift_flow(const double *state,
+                                     const Params &model_parameters,
+                                     double step_size) {
+    double kn = std::max(0.0, state[7]);
+    const double limit = model_parameters.TIKK * model_parameters.omega -
+                         std::max(0.0, state[8]);
+    const double decay =
+        std::max(0.0, model_parameters.TNF * model_parameters.ka) *
+        model_parameters.rate_scale;
     if (limit <= 0.0) {
-      return kn * std::exp(-decay * h);
+      return kn * std::exp(-decay * step_size);
     }
     // Above the switching point, first follow pure decay to the active branch.
     if (kn > limit) {
-      if (decay == 0.0) return kn;
+      if (decay == 0.0)
+        return kn;
       const double crossing_time = std::log(kn / limit) / decay;
-      if (h <= crossing_time) return kn * std::exp(-decay * h);
-      h -= crossing_time;
+      if (step_size <= crossing_time)
+        return kn * std::exp(-decay * step_size);
+      step_size -= crossing_time;
       kn = limit;
     }
-    const double kb_count = p.kbA20 * p.omega;
-    const double denom = kb_count + std::max(0.0, x[10]) * p.TNF;
-    const double activation = (denom > 0.0)
-        ? std::max(0.0, p.kp * kb_count / denom) * p.rate_scale : 0.0;
+    const double a20_threshold_count =
+        model_parameters.kbA20 * model_parameters.omega;
+    const double normalization =
+        a20_threshold_count + std::max(0.0, state[10]) * model_parameters.TNF;
+    const double activation =
+        (normalization > 0.0)
+            ? std::max(0.0, model_parameters.kp * a20_threshold_count /
+                                normalization) *
+                  model_parameters.rate_scale
+            : 0.0;
     const double loss = activation + decay;
-    if (loss == 0.0) return kn;
+    if (loss == 0.0)
+      return kn;
     const double equilibrium = activation * limit / loss;
-    return kn + (equilibrium - kn) * (-std::expm1(-loss * h));
+    return kn + (equilibrium - kn) * (-std::expm1(-loss * step_size));
   }
 
-  template <int I, bool HalfStep>
-  static inline void ndn_drift_update(double *x,
+  template <int Component, bool UseHalfStep>
+  static inline void ndn_drift_update(double *state,
                                       const NDNDriftCache &cache) {
-    if constexpr (I == 7) {
-      x[I] = kn_drift_flow(x, cache.params,
-                          HalfStep ? 0.5 * cache.h : cache.h);
+    if constexpr (Component == 7) {
+      state[Component] =
+          kn_drift_flow(state, cache.model_parameters,
+                        UseHalfStep ? 0.5 * cache.step_size : cache.step_size);
       return;
     }
     double alpha, beta;
-    drift_component_params(I, x, cache.params, alpha, beta);
+    drift_component_params(Component, state, cache.model_parameters, alpha,
+                           beta);
 
-    double e;
-    double phi;
-    if constexpr (I == 5 || I == 6 || I == 8 || I == 9 || I == 10 ||
-                  I == 11) {
-      if constexpr (HalfStep) {
-        e = cache.exp_half[I];
-        phi = cache.phi_half[I];
+    double exponential_factor;
+    double forcing_factor;
+    if constexpr (Component == 5 || Component == 6 || Component == 8 ||
+                  Component == 9 || Component == 10 || Component == 11) {
+      if constexpr (UseHalfStep) {
+        exponential_factor = cache.half_step_exponential_factors[Component];
+        forcing_factor = cache.half_step_forcing_factors[Component];
       } else {
-        e = cache.exp_full[I];
-        phi = cache.phi_full[I];
+        exponential_factor = cache.full_step_exponential_factors[Component];
+        forcing_factor = cache.full_step_forcing_factors[Component];
       }
     } else {
-      const double h = HalfStep ? 0.5 * cache.h : cache.h;
-      affine_flow_factors(beta, h, e, phi);
+      const double step_size =
+          UseHalfStep ? 0.5 * cache.step_size : cache.step_size;
+      affine_flow_factors(beta, step_size, exponential_factor, forcing_factor);
     }
-    x[I] = std::max(0.0, e * x[I] + alpha * phi);
+    state[Component] = std::max(0.0, exponential_factor * state[Component] +
+                                         alpha * forcing_factor);
   }
 
-  static inline void ndn_drift_operator(double *x,
+  static inline void ndn_drift_operator(double *state,
                                         const NDNDriftCache &cache) {
-    ndn_drift_update<0, true>(x, cache);
-    ndn_drift_update<1, true>(x, cache);
-    ndn_drift_update<2, true>(x, cache);
-    ndn_drift_update<3, true>(x, cache);
-    ndn_drift_update<4, true>(x, cache);
-    ndn_drift_update<5, true>(x, cache);
-    ndn_drift_update<6, true>(x, cache);
-    ndn_drift_update<7, true>(x, cache);
-    ndn_drift_update<8, true>(x, cache);
-    ndn_drift_update<9, true>(x, cache);
-    ndn_drift_update<10, true>(x, cache);
-    ndn_drift_update<11, false>(x, cache);
-    ndn_drift_update<10, true>(x, cache);
-    ndn_drift_update<9, true>(x, cache);
-    ndn_drift_update<8, true>(x, cache);
-    ndn_drift_update<7, true>(x, cache);
-    ndn_drift_update<6, true>(x, cache);
-    ndn_drift_update<5, true>(x, cache);
-    ndn_drift_update<4, true>(x, cache);
-    ndn_drift_update<3, true>(x, cache);
-    ndn_drift_update<2, true>(x, cache);
-    ndn_drift_update<1, true>(x, cache);
-    ndn_drift_update<0, true>(x, cache);
+    ndn_drift_update<0, true>(state, cache);
+    ndn_drift_update<1, true>(state, cache);
+    ndn_drift_update<2, true>(state, cache);
+    ndn_drift_update<3, true>(state, cache);
+    ndn_drift_update<4, true>(state, cache);
+    ndn_drift_update<5, true>(state, cache);
+    ndn_drift_update<6, true>(state, cache);
+    ndn_drift_update<7, true>(state, cache);
+    ndn_drift_update<8, true>(state, cache);
+    ndn_drift_update<9, true>(state, cache);
+    ndn_drift_update<10, true>(state, cache);
+    ndn_drift_update<11, false>(state, cache);
+    ndn_drift_update<10, true>(state, cache);
+    ndn_drift_update<9, true>(state, cache);
+    ndn_drift_update<8, true>(state, cache);
+    ndn_drift_update<7, true>(state, cache);
+    ndn_drift_update<6, true>(state, cache);
+    ndn_drift_update<5, true>(state, cache);
+    ndn_drift_update<4, true>(state, cache);
+    ndn_drift_update<3, true>(state, cache);
+    ndn_drift_update<2, true>(state, cache);
+    ndn_drift_update<1, true>(state, cache);
+    ndn_drift_update<0, true>(state, cache);
   }
 
-  static inline void em_step(double *x, double h, const double *dW,
-                             const double *theta) {
-    const Params p = params_from_theta(theta);
-    double a[n_reactions];
-    propensities(x, p, a);
+  static inline void em_step(double *state, double step_size,
+                             const double *brownian_increments,
+                             const double *parameters) {
+    const Params model_parameters = params_from_theta(parameters);
+    double reaction_propensities[n_reactions];
+    propensities(state, model_parameters, reaction_propensities);
 
-    double x_new[dim];
-    for (int i = 0; i < dim; ++i) {
-      x_new[i] = std::max(0.0, x[i]);
+    double proposed_state[dim];
+    for (int component = 0; component < dim; ++component) {
+      proposed_state[component] = std::max(0.0, state[component]);
     }
 
-    for (int j = 0; j < n_reactions; ++j) {
-      const double incr = a[j] * h + std::sqrt(std::max(0.0, a[j])) * dW[j];
-      for (int i = 0; i < dim; ++i) {
-        x_new[i] += static_cast<double>(Nu[j][i]) * incr;
+    for (int reaction = 0; reaction < n_reactions; ++reaction) {
+      const double reaction_increment =
+          reaction_propensities[reaction] * step_size +
+          std::sqrt(std::max(0.0, reaction_propensities[reaction])) *
+              brownian_increments[reaction];
+      for (int component = 0; component < dim; ++component) {
+        proposed_state[component] +=
+            static_cast<double>(Nu[reaction][component]) * reaction_increment;
       }
     }
 
-    for (int i = 0; i < dim; ++i) {
-      x[i] = std::max(0.0, x_new[i]);
+    for (int component = 0; component < dim; ++component) {
+      state[component] = std::max(0.0, proposed_state[component]);
     }
   }
 

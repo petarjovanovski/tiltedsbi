@@ -8,7 +8,7 @@ mkdir -p logs
 DATA_ROOT="${DATA_ROOT:-data/hh_inference_stability/hh_gNa_gK_T150_N200_rejectionavgP50_std_by_method_N100k_M10000}"
 OBS_CSV="${OBS_CSV:-${DATA_ROOT}/observed/hh_observed_em_T150_h1e-4_N200_seed42.csv}"
 SOLVERS="${SOLVERS:-em ls lt milstein}"
-H_VALUES="${H_VALUES:-0.01 0.02 0.05 0.1}"
+H_VALUES="${H_VALUES:-0.01 0.02 0.05 0.075 0.1}"
 SEEDS="${SEEDS:-1 2 3 4 5}"
 N_PRIOR="${N_PRIOR:-100000}"
 PARTICLES="${PARTICLES:-10000}"

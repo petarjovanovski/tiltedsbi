@@ -22,8 +22,7 @@ case "$MODEL" in
     export A_PRIOR=10000 A_REF=10000 METHOD_DATA=em N_PRIOR=1000000
     export T=100 OBS_DT=2 SIGMA_OBS=0 BANK_P=50 BANK_THREADS=48
     export PARTICLES=10000 ROUNDS=40 PROPOSAL_CAP_FACTOR=200
-    export EPS_Q=0.25 EPS_Q_AFTER_SWITCH=0.50
-    export EPS_Q_SWITCH_ACCEPTANCE=0.10 EPS_Q_SWITCH_MIN_ROUND=10
+    export EPS_Q=0.25
     exec bash scripts/cluster/run_rep_direct_bank_abc_full4_A10000.sh
     ;;
   nfkb)
@@ -39,8 +38,7 @@ case "$MODEL" in
     export T=200 N_OBS=41 OMEGA=10000
     export BANK_P=50 BANK_THREADS=48 PARTICLES=10000 ROUNDS=40
     export MIN_ACC=0.015 PROPOSAL_CAP_FACTOR=200
-    export EPS_Q=0.25 EPS_Q_AFTER_SWITCH=0.50
-    export EPS_Q_SWITCH_ACCEPTANCE=0.10 EPS_Q_SWITCH_MIN_ROUND=10
+    export EPS_Q=0.25
     exec bash scripts/cluster/run_nfkb_direct_bank_full11_A10000.sh
     ;;
   *)

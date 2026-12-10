@@ -34,18 +34,9 @@ BANK_THREADS="${BANK_THREADS:-${THREADS:-${SLURM_CPUS_PER_TASK:-48}}}"
 ROUNDS="${ROUNDS:-40}"
 PARTICLES="${PARTICLES:-1000}"
 EPS_Q="${EPS_Q:-0.5}"
-EPS_Q_AFTER_SWITCH="${EPS_Q_AFTER_SWITCH:-}"
-EPS_Q_SWITCH_ACCEPTANCE="${EPS_Q_SWITCH_ACCEPTANCE:-}"
-EPS_Q_SWITCH_MIN_ROUND="${EPS_Q_SWITCH_MIN_ROUND:-}"
 MIN_ACC="${MIN_ACC:-0.015}"
 PROPOSAL_CAP_FACTOR="${PROPOSAL_CAP_FACTOR:-100}"
-INITIAL_PARTICLES_CSV="${INITIAL_PARTICLES_CSV:-}"
-INITIAL_PARTICLES_DIR="${INITIAL_PARTICLES_DIR:-}"
 INITIAL_EPSILON="${INITIAL_EPSILON:-}"
-INITIAL_PRIOR_MIX="${INITIAL_PRIOR_MIX:-0.05}"
-INITIAL_PROPOSAL_MAX_CENTERS="${INITIAL_PROPOSAL_MAX_CENTERS:-2000}"
-INITIAL_BOX_LO="${INITIAL_BOX_LO:-}"
-INITIAL_BOX_HI="${INITIAL_BOX_HI:-}"
 DATA_DIR="${DATA_DIR:-data/nfkb_inference_stability/nfkb_full11_T200_nobs41_omega10000_sigma0_gold${METHOD_DATA}Aref${A_REF}Aprior${A_PRIOR}_N${N_PRIOR}}"
 BUILD_DIR="${BUILD_DIR:-build_torch}"
 
@@ -65,58 +56,6 @@ fi
 mkdir -p "$OUT_DIR"
 
 extra_args=()
-if [[ -n "$EPS_Q_AFTER_SWITCH" || -n "$EPS_Q_SWITCH_ACCEPTANCE" ||
-      -n "$EPS_Q_SWITCH_MIN_ROUND" ]]; then
-  [[ -n "$EPS_Q_AFTER_SWITCH" && -n "$EPS_Q_SWITCH_ACCEPTANCE" &&
-     -n "$EPS_Q_SWITCH_MIN_ROUND" ]] || {
-    echo "All adaptive epsilon-quantile settings must be provided together" >&2
-    exit 1
-  }
-  extra_args+=(
-    --eps_quantile_after_switch "$EPS_Q_AFTER_SWITCH"
-    --eps_quantile_switch_acceptance "$EPS_Q_SWITCH_ACCEPTANCE"
-    --eps_quantile_switch_min_round "$EPS_Q_SWITCH_MIN_ROUND"
-  )
-fi
-if [[ -z "$INITIAL_PARTICLES_CSV" && -n "$INITIAL_PARTICLES_DIR" ]]; then
-  INITIAL_PARTICLES_CSV="$(find "$INITIAL_PARTICLES_DIR" -type f -name 'round_*_particles.csv' | sort -V | tail -1)"
-fi
-if [[ -z "$INITIAL_EPSILON" && -n "$INITIAL_PARTICLES_DIR" ]]; then
-  source_rounds_csv="$(find "$INITIAL_PARTICLES_DIR" -type f -name '*_rounds.csv' | sort -V | tail -1)"
-  if [[ -n "$source_rounds_csv" ]]; then
-    INITIAL_EPSILON="$(tail -1 "$source_rounds_csv" | cut -d, -f2)"
-  fi
-fi
-if [[ -n "$INITIAL_PARTICLES_CSV" ]]; then
-  [[ -f "$INITIAL_PARTICLES_CSV" ]] || {
-    echo "Missing initial particle cloud: $INITIAL_PARTICLES_CSV" >&2
-    exit 1
-  }
-  [[ -n "$INITIAL_EPSILON" ]] || {
-    echo "INITIAL_EPSILON is required with an initial particle cloud" >&2
-    exit 1
-  }
-  extra_args+=(
-    --initial_particles_csv "$INITIAL_PARTICLES_CSV"
-    --initial_epsilon "$INITIAL_EPSILON"
-    --initial_proposal_prior_mix "$INITIAL_PRIOR_MIX"
-    --initial_proposal_max_centers "$INITIAL_PROPOSAL_MAX_CENTERS"
-  )
-fi
-if [[ -n "$INITIAL_BOX_LO" || -n "$INITIAL_BOX_HI" ]]; then
-  [[ -z "$INITIAL_PARTICLES_CSV" ]] || {
-    echo "Choose either initial particles or an initial box" >&2
-    exit 1
-  }
-  [[ -n "$INITIAL_BOX_LO" && -n "$INITIAL_BOX_HI" ]] || {
-    echo "INITIAL_BOX_LO and INITIAL_BOX_HI must be set together" >&2
-    exit 1
-  }
-  extra_args+=(--initial_box_lo "$INITIAL_BOX_LO" --initial_box_hi "$INITIAL_BOX_HI")
-  if [[ -n "$INITIAL_EPSILON" ]]; then
-    extra_args+=(--initial_epsilon "$INITIAL_EPSILON")
-  fi
-fi
 
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
 "./${BUILD_DIR}/nfkb_abc_experiment" \
@@ -150,12 +89,6 @@ echo "A_prior=${A_PRIOR}"
 echo "A_infer=${A_INFER}"
 echo "bank_P=${BANK_P}"
 echo "seed=${SEED}"
-echo "initial_particles_csv=${INITIAL_PARTICLES_CSV}"
 echo "initial_epsilon=${INITIAL_EPSILON}"
 echo "eps_quantile=${EPS_Q}"
-echo "eps_quantile_after_switch=${EPS_Q_AFTER_SWITCH}"
-echo "eps_quantile_switch_acceptance=${EPS_Q_SWITCH_ACCEPTANCE}"
-echo "eps_quantile_switch_min_round=${EPS_Q_SWITCH_MIN_ROUND}"
 echo "proposal_cap_factor=${PROPOSAL_CAP_FACTOR}"
-echo "initial_box_lo=${INITIAL_BOX_LO}"
-echo "initial_box_hi=${INITIAL_BOX_HI}"
