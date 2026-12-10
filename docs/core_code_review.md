@@ -2,6 +2,10 @@
 
 Initial review: 1 December 2026 against the local release working tree. The file-by-file ledger below records subsequent work. Line numbers are updated for completed files; other entries describe the initial snapshot.
 
+## GitHub cleanup branch verification — 10 December 2026
+
+Prepared release/core-cleanup-and-examples from the reviewed local changes, merged current origin/main and retained the updated README despite the remote deletion. Preserved the upstream build workflow and added Eigen installation for Linux/macOS and Torch jobs. Excluded local editor settings, the root-level Milstein copy and deferred modifications to include/sim/milstein_lv.hpp. A clean git-archive snapshot builds all non-Torch targets and passes all ten default tests. The earlier optional-symbolic build passes eleven tests. Torch and Python training remain pending external verification. Existing examples PR #1 remains open; this cleanup includes that work and will be submitted as a separate reviewable PR, without merging main.
+
 ## Release layout and LV workflow — 10 December 2026
 
 Moved executable drivers from src/ to experiments/ and standardized model folder names to lotka_volterra, hodgkin_huxley, repressilator and nfkb in experiments/examples. Moved experiment-only exp/common.hpp to experiments/helpers.hpp. CMake supplies the private experiment include path. Core remains header-only in include/; no numerical algorithms changed. Renamed tau_cached_calibration.hpp to tau_calibration.hpp, the Gaussian calibration driver sources/targets to *_fit_whitening, and lv_calibrate_tau_cached to lv_calibrate_tau. Updated includes, source paths, executable references, cluster launchers and documentation; the corresponding Repressilator whitening launcher was renamed too.
