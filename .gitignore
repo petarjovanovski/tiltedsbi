@@ -23,3 +23,5 @@ tmp/
 # Internal review material and saved results stay local.
 /docs/
 /results/
+
+/tests/

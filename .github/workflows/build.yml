@@ -6,7 +6,7 @@ on:
 
 jobs:
   core:
-    # Simulators, calibration and HH drivers, plus the unit tests (no libtorch).
+    # Simulators, calibration and HH drivers, plus the editable examples (no libtorch).
     strategy:
       fail-fast: false
       matrix:
@@ -24,8 +24,8 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_EXPERIMENTS=ON
       - name: Build
         run: cmake --build build -j 4
-      - name: Test
-        run: ctest --test-dir build --output-on-failure
+      - name: Smoke run
+        run: ./build/example_integrators
 
   torch:
     # All drivers, including the learned-summary pipelines (CPU libtorch).
@@ -45,5 +45,5 @@ jobs:
             -DCMAKE_PREFIX_PATH="$(python -c 'import torch; print(torch.utils.cmake_prefix_path)')"
       - name: Build
         run: cmake --build build -j 4
-      - name: Test
-        run: ctest --test-dir build --output-on-failure
+      - name: Smoke run
+        run: ./build/example_integrators

@@ -9,7 +9,7 @@ EPOCHS = 20  # Small demonstration; increase data and epochs for scientific use.
 
 if __name__ == "__main__":
     subprocess.run([
-        sys.executable, str(ROOT / "scripts/training/train_nfkb_lightning.py"),
+        sys.executable, str(ROOT / "scripts/training/train_summary_network.py"),
         "--x-bin", str(DATA / "trajectories.bin"),
         "--theta-bin", str(DATA / "parameters.bin"),
         "--out-dir", str(DATA / "network"),

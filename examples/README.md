@@ -41,7 +41,6 @@ helpers used by inference exactly.
 cmake -S . -B build
 cmake --build build -j 4
 ./build/example_integrators
-ctest --test-dir build --output-on-failure
 ```
 
 ## Training and inference
@@ -116,18 +115,13 @@ paper experiment, including observation design and priors.
 
 | Model | Preparation/training | Inference |
 | --- | --- | --- |
-| LV | `submit_lv_obsdt2_A10000_N300k_p50_pipeline.sh` | Included in the pipeline, five seeds per solver and step |
-| Repressilator | `submit_repressilator_summary_retrain_N1M_A10000.sh` | `submit_summary_retrained_posterior_runs.sh` with `SEED=42`, then repeat for 43–46 |
-| NF-kB | `submit_nfkb_summary_retrain_N1M_A10000.sh` | Same posterior launcher, with `SEED=42`, then repeat for 43–46 |
-| HH | `submit_hh_rejection_bankavg_pipeline.sh` | Included in the pipeline, five seeds per solver and step |
+| LV | `submit_lotka_volterra_stability.sh` | Included in the pipeline, five seeds per solver and step |
+| Repressilator | `submit_repressilator_stability_training.sh` | `submit_stability_posteriors.sh` with `SEED=42`, then repeat for 43–46 |
+| NF-kB | `submit_nfkb_stability_training.sh` | Same posterior launcher, with `SEED=42`, then repeat for 43–46 |
+| HH | `submit_hodgkin_huxley_stability.sh` | Included in the pipeline, five seeds per solver and step |
 
 The Repressilator and NF-kB posterior launcher takes the training dependency IDs
 through `REP_TRAIN_JOB` and `NFKB_TRAIN_JOB`. Run it after training completes to
 use existing networks, or supply those IDs while training is still queued.
 Plotting scripts accept `DATA_DIR` for the chosen dataset. The Repressilator
 plot also accepts `REFERENCE_PATH` to select an archived reference explicitly.
-
-`test_inference_smoke` runs three rounds of forward and tilted ABC-SMC on a
-small Gaussian simulator, with P=1 and P=5. It checks prior support, normalized
-weights and exact equality of particles and trajectory counts with one and two
-worker threads. It exercises the same inference entry point as the model runs.

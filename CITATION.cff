@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "Please cite this software when using the code; see README.md for the accompanying methods paper."
+title: "tiltedsbi"
+type: software
+license: MIT
+repository-code: "https://github.com/petarjovanovski/tiltedsbi"
+url: "https://github.com/petarjovanovski/tiltedsbi"
+authors:
+  - family-names: Jovanovski
+    given-names: Petar
+    affiliation: "Centre for Mathematical Sciences, Lund University"
+abstract: "Simulation and ABC-SMC software accompanying https://arxiv.org/html/2612.00208v1."
